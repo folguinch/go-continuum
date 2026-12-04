@@ -16,4 +16,4 @@ repos:
         entry: poetry -C ./ run mypy --config-file pyproject.toml
         language: system
         types: [python]
-        pass_filenames: false
+        #pass_filenames: false
