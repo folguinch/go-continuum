@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "GoContinuum: continuum finding tool"
+version: 3.1.0
+date-released: 2026-12-04
+doi: 10.5281/zenodo.4288167
+url: "https://github.com"
+repository-code: "https://github.com"
+license: MIT
+authors:
+  - family-names: "Olguin"
+    given-names: "Fernando"
+    orcid: "https://orcid.org/0000-0002-8250-6827"
+  - family-names: "Sanhueza"
+    given-names: "Patricio"
+    orcid: "https://orcid.org/0000-0002-7125-7685"
+keywords:
+  - python
+  - research-software
