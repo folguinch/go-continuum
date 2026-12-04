@@ -85,6 +85,12 @@ disallow_untyped_defs = false      # Allow functions without type annotations
 ignore_missing_imports = true      # Don't fail on third-party scientific libraries lacking type stubs
 warn_unused_ignores = true         # Flag stale `# type: ignore` comments
 warn_redundant_casts = true
+exclude_gitignore = true
+exclude = [
+    "moved_helpers",
+    "go_continuum/moved_helpers",
+    "go_continuum/old",
+]
 
 [tool.bumpversion]
 current_version = "3.1.0"   # Set this to your current version
