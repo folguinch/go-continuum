@@ -19,6 +19,16 @@
         <div>
 
 
+            <h2>Contents</h2>
+            <ul>
+  <li><a href="#gocontinuum">GoContinuum</a>
+  <ul>
+    <li><a href="#installation">Installation</a></li>
+    <li><a href="#usage">Usage</a></li>
+    <li><a href="#algorithm-implementation">Algorithm implementation</a></li>
+  </ul></li>
+</ul>
+
 
 
             <h2>API Documentation</h2>
@@ -42,14 +52,183 @@
                     <h1 class="modulename">
 go_continuum    </h1>
 
-                
+                        <div class="docstring"><h1 id="gocontinuum">GoContinuum</h1>
+
+<p><a href="https://zenodo.org/badge/latestdoi/177511811"><img src="https://zenodo.org/badge/177511811.svg" alt="DOI" /></a>
+<a href="https://github.com/pylint-dev/pylint"><img src="https://img.shields.io/badge/linting-pylint-yellowgreen" alt="linting: pylint" /></a></p>
+
+<p>This program uses an asymmetric sigma clip algorithm to find line-free channels
+in the spectrum of the maximum of a data cube. It then uses these channels to
+produce a continuum subtracted ms and quality assurance continuum images.</p>
+
+<h2 id="installation">Installation</h2>
+
+<p>Using <code>pip</code>:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>git+https://github.com/folguinch/goco-helpers
+pip<span class="w"> </span>install<span class="w"> </span>git+https://github.com/folguinch/go-continuum
+</code></pre>
+</div>
+
+<h3 id="dependencies">Dependencies</h3>
+
+<p>Dependencies are installed by the steps above. These include the following
+python packages:</p>
+
+<ul>
+<li><code>numpy</code></li>
+<li><code>scipy</code></li>
+<li><code>matplotlib</code></li>
+<li><code>astropy</code></li>
+<li><code>casadata</code></li>
+<li><code>casatasks</code></li>
+</ul>
+
+<p>For parallel cleaning, a standalone version of <a href="https://casa.nrao.edu/"><code>CASA</code></a>
+is needed, and the following path needs to be defined:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">MPICASA</span><span class="o">=</span><span class="s2">"/path/to/bin/mpicasa -n {0} /path/to/casa/bin/casa"</span>
+</code></pre>
+</div>
+
+<h3 id="developer-installation">Developer installation</h3>
+
+<p>First install <a href="https://github.com/folguinch/goco-helpers"><code>goco-helpers</code></a>,
+which provides helper function and scripts. Then install <code>go-continuum</code>
+following the preferred method through
+<a href="https://python-poetry.org/"><code>poetry</code></a>:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>git@github.com:folguinch/go-continuum.git
+<span class="nb">cd</span><span class="w"> </span>go-continuum
+poetry<span class="w"> </span>install
+</code></pre>
+</div>
+
+<p>It can also be installed through <code>pip</code>:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>git@github.com:folguinch/go-continuum.git
+<span class="nb">cd</span><span class="w"> </span>go-continuum
+pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
+</code></pre>
+</div>
+
+<h2 id="usage">Usage</h2>
+
+<p>The current version can be run as:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>go_continuum.goco<span class="w"> </span>config_file.cfg
+</code></pre>
+</div>
+
+<p>Unlike previous versions, the directory structure of the outputs is generated
+by <code>goco</code>, while the input structure is determined by the user and passed
+along through the configuration file.</p>
+
+<h3 id="generating-a-config-file">Generating a <code>config</code> file</h3>
+
+<p>The configuration file tells the program where the data is located and allows
+us to customize the different steps in the program. An example with the
+available sections and options can be found in
+<a href="https://github.com/folguinch/goco-helpers"><code>goco-helpers</code></a>. They also
+provide a script to generate a configuration file from the available data.
+Fist copy one of the examples in <code>goco-helpers</code>, and modify it to generate a 
+template (see the 
+<a href="https://folguinch.github.io/goco-helpers/goco-helpers/goco_helpers.html">documentation of <code>goco-helpers</code></a>).
+Then generate the configuration file:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>goco_helpers.config_generator<span class="w"> </span>template.cfg<span class="w"> </span>uvdata1.ms<span class="w"> </span>uvdata2.ms<span class="w"> </span>...
+</code></pre>
+</div>
+
+<p>The script will generate configuration files per science targets in the provided
+measurement sets, identifying the name name of the sources and other parameters
+(e.g. a guess of the cell/pixel and optimal image sizes).</p>
+
+<h2 id="algorithm-implementation">Algorithm implementation</h2>
+
+<p>At this point self-calibration has not been implemented within the code. We
+recommend applying self-calibration tables before running <code>goco</code>.</p>
+
+<p>After setting-up the environment, <code>goco</code> will compute dirty cubes per SPW to
+find a representative spectrum. Dirty images can be cropped to in order to
+save memory. Previously calculated dirty cubes can be 
+provided in the configuration file under the <code>dirty</code> section with options
+per SPW <code>image_name_spwX</code> where <code>X</code> is the SPW number.</p>
+
+<p>To find a representative spectrum and obtain line-free channels:</p>
+
+<ul>
+<li><input type="checkbox" class="task-list-item-checkbox" checked disabled> Search for the maximum value in each SPW (neglecting the 10 channels at 
+the edges)</li>
+<li><input type="checkbox" class="task-list-item-checkbox" checked disabled> Combine maximum values, reject the farthest point from the others and
+take the average among the other values to define the <em>representative source</em>.</li>
+<li><input type="checkbox" class="task-list-item-checkbox" checked disabled> Extract the spectra at the <em>representative source</em>.</li>
+<li><input type="checkbox" class="task-list-item-checkbox" checked disabled> Find the continuum channels from the spectrum of the
+<em>representative source</em> (see <a href=""><code>AFOLI</code></a> documentation for default values):
+<ol>
+<li>Generates a masked spectrum with a mask containing: the edges of the
+spectrum (<code>extremes</code> parameter), requested flagged channels (<code>flagchans</code>),
+and invalid values (<code>invalid_values</code>).</li>
+<li>Runs sigma-clip in the spectrum to filter out line emission/absorption
+(<code>sigma</code>, <code>censtat</code> and <code>niter</code> parameters).</li>
+<li>It dilates the mask by requested amount (<code>dilate</code>).</li>
+<li>Removes masked section below a minimum width (<code>min_width</code>).</li>
+<li>Masks small gaps between masked sections (<code>min_gap</code>).</li>
+<li>Saves statistics to a table if requested.</li>
+<li>Retrieve the masking levels by changing the number of iterations for
+sigma-clipping</li>
+<li>Finds and saves the masked channel ranges in CASA format.</li>
+<li>Plots the spectrum and step statistics.</li>
+<li>If requested, it writes channel range files for different levels
+factors of the real continuum from sigma-clip.</li>
+</ol></li>
+</ul>
+
+<p>For continuum then:</p>
+
+<ul>
+<li><input type="checkbox" class="task-list-item-checkbox" checked disabled> Split the visibilities and average channels:
+<ol>
+<li>Split using the channels in the mask (files with <code>cont_avg</code>).</li>
+<li>Split without any masking (files with <code>cont_all</code>).</li>
+</ol></li>
+<li><input type="checkbox" class="task-list-item-checkbox" checked disabled> If more than 1 EB, concatenate the visibilities.</li>
+<li><input type="checkbox" class="task-list-item-checkbox" checked disabled> Make quality control images using automatic PB cleaning for both
+visibility sets above.</li>
+<li><input type="checkbox" class="task-list-item-checkbox" checked disabled> Clean using auto-masking.</li>
+</ul>
+
+<p>Cleaning steps use the <code>tclean</code> parameter <code>nsigma</code> to find the stopping
+threshold (<code>nsigma</code> option in <code>continuum</code> section). The <code>auto-masking</code>
+parameters are determined from the recommended values based on the 75%
+baseline set by the <code>b75</code> option.</p>
+
+<p>For lines then:</p>
+
+<ul>
+<li><input type="checkbox" class="task-list-item-checkbox" checked disabled> Run <code>uvcontsub</code> (in CASA) for each EB using the mask to subtract the 
+continuum.</li>
+<li><input type="checkbox" class="task-list-item-checkbox" checked disabled> Apply calibration table if needed.</li>
+<li><input type="checkbox" class="task-list-item-checkbox" checked disabled> If more than 1 EB, concatenate the visibilities.</li>
+<li><input type="checkbox" class="task-list-item-checkbox" disabled> Clean the contsub data.</li>
+</ul>
+</div>
+
                         <input id="mod-go_continuum-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
 
                         <label class="view-source-button" for="mod-go_continuum-view-source"><span>View Source</span></label>
 
-                        <div class="pdoc-code codehilite"><pre><span></span><span id="L-1"><a href="#L-1"><span class="linenos">1</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">._version</span><span class="w"> </span><span class="kn">import</span> <span class="n">__version__</span>
+                        <div class="pdoc-code codehilite"><pre><span></span><span id="L-1"><a href="#L-1"><span class="linenos">1</span></a><span class="sd">""".. include:: ../README.md"""</span>
 </span><span id="L-2"><a href="#L-2"><span class="linenos">2</span></a>
-</span><span id="L-3"><a href="#L-3"><span class="linenos">3</span></a><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'__version__'</span><span class="p">]</span>
+</span><span id="L-3"><a href="#L-3"><span class="linenos">3</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">._version</span><span class="w"> </span><span class="kn">import</span> <span class="n">__version__</span>
+</span><span id="L-4"><a href="#L-4"><span class="linenos">4</span></a>
+</span><span id="L-5"><a href="#L-5"><span class="linenos">5</span></a><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">'__version__'</span><span class="p">]</span>
 </span></pre></div>
 
 
@@ -57,7 +236,7 @@ go_continuum    </h1>
                 <section id="__version__">
                     <div class="attr variable">
             <span class="name">__version__</span>        =
-<span class="default_value">&#39;3.0.0+g32c8289&#39;</span>
+<span class="default_value">&#39;3.0.0+g9ad9ffb&#39;</span>
 
         
     </div>
