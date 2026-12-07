@@ -70,6 +70,10 @@ no-lines-before = ["standard-library"]
 # Group typing (and optionally typing_extensions) into the custom section
 "typing" = ["typing", "typing_extensions"]
 
+[tool.ruff.lint.per-file-ignores]
+#"src/your_package/__init__.py" = ["D400", "D415"]
+"go_continuum/__init__.py" = ["D400", "D415"]
+
 [tool.ruff.format]
 quote-style = "single"
 indent-style = "space"
