@@ -1,35 +1,58 @@
 """Handle data for goco."""
-from typing import Optional, Tuple, List, Sequence, Dict
-from dataclasses import dataclass
-from pathlib import Path
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Optional
 import json
 import os
+from collections.abc import Sequence
+from configparser import NoOptionError, NoSectionError
+from dataclasses import InitVar, dataclass, field
+from pathlib import Path
 
-#from casaplotms import plotms
-from casatasks import initweights, gaincal, applycal, rmtables
-from goco_helpers.clean_tasks import (get_tclean_params, tclean_parallel,
-                                      pb_clean, auto_masking)
+import astropy.units as u
+import casatasks as tasks
+
+# from casaplotms import plotms
+from casatasks import applycal, gaincal, initweights, rmtables
+from goco_helpers.clean_tasks import (
+    auto_masking,
+    get_tclean_params,
+    pb_clean,
+    tclean_parallel,
+)
 from goco_helpers.config_generator import read_config
 from goco_helpers.continuum import get_continuum
 from goco_helpers.image_tools import pb_crop
 from goco_helpers.json_coders import CustomObjEncoder, custom_hooks
-from goco_helpers.mstools import (flag_freqs_to_channels, spws_per_eb,
-                                  spws_for_names)
-import astropy.units as u
-import casatasks as tasks
+from goco_helpers.mstools import (
+    flag_freqs_to_channels,
+    spws_for_names,
+    spws_per_eb,
+    write_history,
+)
 
-from go_continuum.afoli import afoli_iter_data
-from go_continuum.environment import GoCoEnviron
+from ._version import __version__
+from .afoli import afoli_iter_data
+from .environment import GoCoEnviron
 
-CLEAN_DEFAULTS = {'deconvolver': 'hogbom',
-                  'gridder': 'standard',
-                  'weighting': 'briggs',
-                  'robust': 0.5,
-                  'outframe': 'LSRK'}
+if TYPE_CHECKING:
+    import configparser
+    import logging
+
+CLEAN_DEFAULTS = {
+    'deconvolver': 'hogbom',
+    'gridder': 'standard',
+    'weighting': 'briggs',
+    'robust': 0.5,
+    'outframe': 'LSRK',
+}
+
 
 @dataclass
 class DataHandler:
     """Keep track of data used during goco."""
+
     name: Optional[str] = None
     """Name of the data."""
     field: Optional[str] = None
@@ -38,14 +61,14 @@ class DataHandler:
     """Measurement set directory."""
     eb: Optional[int] = None
     """Execution block number of the uvdata."""
-    spws: Tuple[int] = None
+    spws: tuple[int] | None = None
     """Spectral window indices."""
-    #spw_stems: Dict[str, str] = field(default_factory=dict, init=False)
-    #"""Dictionary relating spw with file stems."""
-    #spws: InitVar[Tuple[str]] = None
-    #stems: InitVar[Tuple[str]] = None
+    # spw_stems: Dict[str, str] = field(default_factory=dict, init=False)
+    # """Dictionary relating spw with file stems."""
+    # spws: InitVar[Tuple[str]] = None
+    # stems: InitVar[Tuple[str]] = None
 
-    #def __post_init__(self, spws, stems):
+    # def __post_init__(self, spws, stems):
     #    # Fill stems
     #    if spws is not None and self.uvdata is not None:
     #        for i, spw in enumerate(spws):
@@ -56,8 +79,8 @@ class DataHandler:
     #        for i, stem in enumerate(stems):
     #            self.spw_stems[f'{i}'] = stem
 
-    #@staticmethod
-    #def get_std_stem(uvdata: 'pathlib.Path',
+    # @staticmethod
+    # def get_std_stem(uvdata: 'pathlib.Path',
     #                 spw: int,
     #                 eb: Optional[int] = None,
     #                 separator: str = '.') -> str:
@@ -67,64 +90,93 @@ class DataHandler:
     #    else:
     #        return separator.join([uvdata.stem, f'spw{spw}'])
 
-    def freq_flags_to_chan(self,
-                           flags_list: List[List[Tuple]],
-                           invert: bool = False) -> str:
+    def freq_flags_to_chan(
+        self, flags_list: list[list[tuple]], invert: bool = False
+    ) -> str:
         """Convert frequency flags to channels for stored uv data."""
         # Check
+        if self.spws is None:
+            raise ValueError('SPWs have not been set')
         if len(flags_list) != len(self.spws):
-            raise ValueError(('Cannot map flags to spws: '
-                              f'{len(flags_list)} {len(self.spws)}'))
+            raise ValueError(
+                f'Cannot map flags to spws: {len(flags_list)} {len(self.spws)}'
+            )
 
         # Iterate over spws
         flags_spw = []
-        for spw, flags in zip(self.spws, flags_list):
-            aux = flag_freqs_to_channels(spw, flags, self.uvdata, invert=invert)
+        for spw, flags in zip(self.spws, flags_list, strict=True):
+            aux = flag_freqs_to_channels(
+                spw, flags, self.uvdata, invert=invert, extend_to_border=True
+            )
             flags_spw.append(f'{spw}:{aux}')
 
         return ','.join(flags_spw)
 
+
 @dataclass
 class DataManager:
     """Manage goco data."""
+
     configfile: Path
     """Configuration file name."""
     environ: GoCoEnviron
     """Environment manager."""
-    log: 'logging.Logger'
+    log: logging.Logger
     """Logging object."""
-    data: Optional[List[DataHandler]] = None
+    data: list[DataHandler] = field(init=False)
     """Group data objects per EB."""
-    concat_spws: Optional[List[Sequence[int]]] = None
-    """The spw names of concat data."""
-    config: 'configparser.ConfigParser' = None
+    input_data: InitVar[list[DataHandler] | None] = None
+    """Input data groups."""
+    config: configparser.ConfigParser = field(init=False)
     """Configuration parser."""
-    flags: Optional[List[Tuple]] = None
+    input_config: InitVar[configparser.ConfigParser | None] = None
+    """Input configuration parser."""
+    concat_spws: Optional[list[Sequence[int]]] = None
+    """The spw names of concat data."""
+    flags: Optional[list[list[tuple]]] = None
     """Flagged frequency ranges for continuum."""
 
-    def __post_init__(self):
-        if self.config is None:
+    def __post_init__(
+        self,
+        input_data: list[DataHandler] | None,
+        input_config: configparser.ConfigParser | None,
+    ):
+        """Initialize unset but needed variables."""
+        if input_config is None:
             self.log.info('Reading config file: %s', self.configfile)
             self.config = read_config(self.configfile)
+        else:
+            self.config = input_config
 
-        if self.data is None:
+        if input_data is None:
             self.log.info('Generating handlers')
             self.data = self._handlers_from_config()
+        else:
+            self.data = input_data
 
         if self.is_concat():
             self.log.info('Setting SPWs of concat data')
             self.set_concat_spws()
 
     @property
+    def goco_message(self):
+        """Versioning message."""
+        return f'Processed by GoCo version: {__version__}'
+
+    @property
     def concat_uvdata(self):
+        """Concatenated MS file name."""
         return Path(self.config['uvdata']['concat'])
 
-    #@concat_uvdata.setter
-    #def concat_uvdata(self, value: Path):
+    # @concat_uvdata.setter
+    # def concat_uvdata(self, value: Path):
     #    self.config['uvdata']['concat'] = f'{value}'
 
     @property
     def nspws(self):
+        """Number of spectral windows."""
+        if self.concat_spws is None:
+            raise ValueError('`concat_spws` has not been initialized')
         return len(self.concat_spws)
 
     def _handlers_from_config(self):
@@ -133,8 +185,9 @@ class DataManager:
         neb = self.config['uvdata'].getint('neb', fallback=None)
         if neb is None:
             raise ValueError('Number of EBs (neb) not defined')
-        original_uvdata = self.config['uvdata']['original']
-        original_uvdata = list(map(Path, original_uvdata.split(',')))
+        original_uvdata = list(
+            map(Path, self.config['uvdata']['original'].split(','))
+        )
         self.log.info('Will generate handlers for uvdata: %s', original_uvdata)
 
         # Generate the handlers
@@ -142,15 +195,17 @@ class DataManager:
         for i in range(neb):
             if neb != len(original_uvdata) and len(original_uvdata) == 1:
                 uvdata = original_uvdata[0]
-                spws = spws_per_eb(uvdata)[i+1]
+                spws = spws_per_eb(uvdata)[i + 1]
             else:
                 uvdata = original_uvdata[i]
                 spws = spws_per_eb(uvdata)[1]
-            handler = DataHandler(name=self.config['DEFAULT']['name'],
-                                  field=self.config['DEFAULT']['field'],
-                                  uvdata=uvdata,
-                                  eb=i+1,
-                                  spws=spws)
+            handler = DataHandler(
+                name=self.config['DEFAULT']['name'],
+                field=self.config['DEFAULT']['field'],
+                uvdata=uvdata,
+                eb=i + 1,
+                spws=spws,
+            )
             handlers.append(handler)
             self.log.info('-' * 80)
             self.log.info('Data handler for: %s', handler.name)
@@ -166,22 +221,24 @@ class DataManager:
 
     def set_concat_spws(self) -> None:
         """Set `concat_spws` from concat data."""
-        #if len(self.data) == 1:
+        # if len(self.data) == 1:
         #    self.concat_spws = [[i] for i in self.data[0].spws]
-        #else:
+        # else:
         self.concat_spws = spws_for_names(self.concat_uvdata)
         self.log.info('Concat spws: %s', self.concat_spws)
 
-    def get_imagename(self,
-                      intent: str,
-                      fits: bool = False,
-                      uvdata: Path = None,
-                      spw: Optional[int] = None,
-                      eb: Optional[int] = None,
-                      suffix_ending: Optional[str] = None,
-                      tclean_pars: Optional[Dict] = None) -> Path:
+    def get_imagename(
+        self,
+        intent: str,
+        fits: bool = False,
+        uvdata: Optional[Path] = None,
+        spw: Optional[int] = None,
+        eb: Optional[int] = None,
+        suffix_ending: Optional[str] = None,
+        tclean_pars: Optional[dict] = None,
+    ) -> Path:
         """Generate an image name.
-        
+
         Args:
           intent: Environment value.
           fits: Optional. Is it a FITS image?
@@ -205,12 +262,12 @@ class DataManager:
         # SPW suffix
         suffix = ''
         if tclean_pars is not None:
-            suffix += f".{tclean_pars.get('deconvolver', 'hogbom')}"
+            suffix += f'.{tclean_pars.get("deconvolver", "hogbom")}'
             weighting = tclean_pars.get('weighting', 'natural')
             if weighting == 'briggs':
-                suffix += f".robust{tclean_pars.get('robust', '0.5')}"
+                suffix += f'.robust{tclean_pars.get("robust", "0.5")}'
             if 'nsigma' in tclean_pars:
-                suffix += f".nsigma{tclean_pars['nsigma']}"
+                suffix += f'.nsigma{tclean_pars["nsigma"]}'
         if suffix_ending is not None:
             suffix += suffix_ending
         if spw is not None:
@@ -224,15 +281,16 @@ class DataManager:
         elif eb is None:
             aux = self.concat_uvdata.with_suffix(suffix)
         else:
-            aux = self.data[eb].uvdata.with_suffix(suffix)
+            uvdata = self.data[eb].uvdata
+            if uvdata is None:
+                raise ValueError(f'MS name not set for EB {eb}')
+            aux = uvdata.with_suffix(suffix)
 
         return self.environ[intent] / aux.name
 
-    def get_imagenames(self,
-                       intent: str,
-                       fits: bool = False) -> List[Path]:
+    def get_imagenames(self, intent: str, fits: bool = False) -> list[Path]:
         """Generate a list of image names.
-        
+
         Args:
           intent: Environment value.
           fits: Optional; Is it a FITS image?
@@ -242,9 +300,7 @@ class DataManager:
         """
         imagenames = []
         for spw in range(self.nspws):
-            imagenames.append(self.get_imagename(intent,
-                                                 spw=spw,
-                                                 fits=fits))
+            imagenames.append(self.get_imagename(intent, spw=spw, fits=fits))
 
         return imagenames
 
@@ -267,21 +323,23 @@ class DataManager:
 
         # Is 7m+12m?
         arrays = self.config.get(intent, 'arrays', fallback='12m')
-        is_combined = ('7m' in arrays and '12m' in arrays)
+        is_combined = '7m' in arrays and '12m' in arrays
         is_aca = arrays == '7m'
 
         return b75, is_combined, is_aca
 
-    def clean_cube(self,
-                   intent: str,
-                   spw: int,
-                   uvdata: Sequence[Path] = None,
-                   nproc: int = 5,
-                   use_fits: bool = False,
-                   resume: bool = False,
-                   resume_clean: bool = False) -> Path:
+    def clean_cube(
+        self,
+        intent: str,
+        spw: int,
+        uvdata: Optional[Sequence[Path]] = None,
+        nproc: int = 5,
+        use_fits: bool = False,
+        resume: bool = False,
+        resume_clean: bool = False,
+    ) -> Path:
         """Clean data for requested `intent`.
-        
+
         Args:
           intent: Type of imaging.
           spw: SPW to clean
@@ -317,6 +375,8 @@ class DataManager:
                 nsigma = self.config.getfloat(intent, 'nsigma', fallback=0.0)
                 tclean_pars.update({'nsigma': nsigma})
         tclean_pars = CLEAN_DEFAULTS | tclean_pars
+        if self.concat_spws is None:
+            raise ValueError('Concatenated SPWs not set')
         spw_str = ','.join(map(str, self.concat_spws[spw]))
         tclean_pars.update({'specmode': 'cube', 'spw': spw_str})
 
@@ -329,32 +389,43 @@ class DataManager:
         if method == 'yclean':
             raise NotImplementedError('YCLEAN not implemented yet')
         elif method == 'automask':
-            imagename = self.get_imagename(intent, spw=spw,
-                                           tclean_pars=(tclean_pars |
-                                                        {'nsigma': nsigma}))
+            imagename = self.get_imagename(
+                intent, spw=spw, tclean_pars=(tclean_pars | {'nsigma': nsigma})
+            )
             if resume and imagename.exists() and not resume_clean:
                 self.log.info('Skipping imaging %s', imagename)
             else:
                 self.log.info('Cleaning cube: %s', imagename)
                 if imagename.exists() and not resume_clean:
                     self.log.warning('Deleting %s image', imagename)
-                    os.system(f"rm -rf {imagename.with_suffix('.*')}")
+                    os.system(f'rm -rf {imagename.with_suffix(".*")}')
                 imagename = imagename.parent / imagename.stem
                 self.log.debug('Clean parameters: %s', tclean_pars)
                 b75, is_combined, is_aca = self.automask_pars(intent)
-                auto_masking(uvdata, imagename, nproc=nproc,
-                             b75=b75, is_combined=is_combined,
-                             is_aca=is_aca, nsigma=nsigma, tclean_nsigma=True,
-                             log=self.log.info, **tclean_pars)
+                auto_masking(
+                    uvdata,
+                    imagename,
+                    nproc=nproc,
+                    b75=b75,
+                    is_combined=is_combined,
+                    is_aca=is_aca,
+                    nsigma=nsigma,
+                    tclean_nsigma=True,
+                    hist_message=self.goco_message,
+                    log=self.log.info,
+                    **tclean_pars,
+                )
         elif intent == 'dirty' and imagename.exists():
             pass
         elif intent == 'dirty' or method == 'custom':
             self.log.debug('tclean parameters: %s', tclean_pars)
-            tclean_parallel(uvdata,
-                            imagename.with_name(imagename.stem),
-                            nproc,
-                            tclean_pars,
-                            log=self.log.info)
+            tclean_parallel(
+                uvdata,
+                imagename.with_name(imagename.stem),
+                nproc,
+                tclean_pars,
+                log=self.log.info,
+            )
 
         # Convert to fits
         if use_fits:
@@ -377,28 +448,32 @@ class DataManager:
 
         return imagename
 
-    def afoli(self,
-              image_intent: str = 'dirty',
-              resume: bool = False) -> None:
+    def afoli(self, image_intent: str = 'dirty', resume: bool = False) -> None:
         """Run AFOLI."""
         # Get target images
         images = self.get_imagenames(image_intent)
         if self.config.getboolean('afoli', 'use_crop', fallback=False):
             images = [image.with_suffix('.crop.image') for image in images]
-        self.flags = afoli_iter_data(images, self.config['afoli'],
-                                     plot_dir=self.environ.plots, resume=resume,
-                                     log=self.log.info)
-        self.flags = list(self.flags.values())
+        flags = afoli_iter_data(
+            images,
+            self.config['afoli'],
+            plot_dir=self.environ.plots,
+            resume=resume,
+            log=self.log.info,
+        )
+        self.flags = list(flags.values())
 
-    def _clean_continuum(self,
-                         vis: Dict[str, Path],
-                         intent: str,
-                         nsigma: Optional[float] = None,
-                         nproc: int = 5,
-                         suffix_ending: Optional[str] = None,
-                         tclean_nsigma: bool = True,
-                         resume: bool = False,
-                         **tclean_args) -> Dict:
+    def _clean_continuum(
+        self,
+        vis: dict[str, Path],
+        intent: str,
+        nsigma: Optional[float] = None,
+        nproc: int = 5,
+        suffix_ending: Optional[str] = None,
+        tclean_nsigma: bool = True,
+        resume: bool = False,
+        **tclean_args,
+    ) -> dict:
         # Check intent
         if intent not in ['continuum_control', 'continuum']:
             raise ValueError(f'Intent {intent} not recognized')
@@ -424,10 +499,12 @@ class DataManager:
         image_info = {}
         for key, val in vis.items():
             # Image name
-            imagename = self.get_imagename(intent, uvdata=val,
-                                           tclean_pars=(tclean_pars |
-                                                        {'nsigma': nsigma}),
-                                           suffix_ending=suffix_ending)
+            imagename = self.get_imagename(
+                intent,
+                uvdata=val,
+                tclean_pars=(tclean_pars | {'nsigma': nsigma}),
+                suffix_ending=suffix_ending,
+            )
             info = {'imagename': imagename}
             info_file = imagename.with_suffix('.info.json')
 
@@ -435,45 +512,69 @@ class DataManager:
             if resume and imagename.exists():
                 self.log.info('Skipping %s continuum image', key)
                 self.log.info('Loading info file: %s', info_file)
-                info.update(json.loads(info_file.read_text(), # pylint: disable=unspecified-encoding
-                                       object_hook=custom_hooks))
+                info.update(
+                    json.loads(
+                        info_file.read_text(),
+                        object_hook=custom_hooks,
+                    )
+                )
             else:
                 self.log.info('Cleaning: %s (%s)', key, val)
                 if imagename.exists():
                     self.log.warning('Deleting %s continuum image', key)
-                    os.system(f"rm -rf {imagename.with_suffix('.*')}")
+                    os.system(f'rm -rf {imagename.with_suffix(".*")}')
                 imagename = imagename.parent / imagename.stem
                 if intent == 'continuum_control':
                     self.log.debug('Clean parameters: %s', tclean_pars)
-                    info.update(pb_clean([val], imagename, nproc=nproc,
-                                         nsigma=nsigma, log=self.log.info,
-                                         tclean_nsigma=tclean_nsigma,
-                                         **tclean_pars))
+                    info.update(
+                        pb_clean(
+                            [val],
+                            imagename,
+                            nproc=nproc,
+                            nsigma=nsigma,
+                            hist_message=self.goco_message,
+                            log=self.log.info,
+                            tclean_nsigma=tclean_nsigma,
+                            **tclean_pars,
+                        )
+                    )
                 else:
                     b75, is_combined, is_aca = self.automask_pars('continuum')
                     self.log.debug('Clean parameters: %s', tclean_pars)
                     tclean_pars.setdefault('pbcor', True)
-                    info.update(auto_masking([val], imagename, nproc=nproc,
-                                             b75=b75, nsigma=nsigma,
-                                             is_combined=is_combined,
-                                             is_aca=is_aca,
-                                             tclean_nsigma=tclean_nsigma,
-                                             log=self.log.info, **tclean_pars))
+                    info.update(
+                        auto_masking(
+                            [val],
+                            imagename,
+                            nproc=nproc,
+                            b75=b75,
+                            nsigma=nsigma,
+                            is_combined=is_combined,
+                            is_aca=is_aca,
+                            tclean_nsigma=tclean_nsigma,
+                            hist_message=self.goco_message,
+                            log=self.log.info,
+                            **tclean_pars,
+                        )
+                    )
                 # Save info for resume
-                info_file.write_text( # pylint: disable=unspecified-encoding
-                    json.dumps(info, indent=4, cls=CustomObjEncoder))
+                info_file.write_text(
+                    json.dumps(info, indent=4, cls=CustomObjEncoder)
+                )
 
             image_info[key] = info
 
         return image_info
 
-    def get_continuum_vis(self,
-                          pbclean: bool = False,
-                          clean_cont: bool = False,
-                          nproc: int = 5,
-                          intents: Sequence[str] = ('average_all', 'line-free'),
-                          flags_file: Optional[Path] = None,
-                          resume: bool = False) -> Tuple[Path]:
+    def get_continuum_vis(
+        self,
+        pbclean: bool = False,
+        clean_cont: bool = False,
+        nproc: int = 5,
+        intents: Sequence[str] = ('average_all', 'line-free'),
+        flags_file: Optional[Path] = None,
+        resume: bool = False,
+    ) -> tuple[Path, Path]:
         """Apply flags and calculate continuum.
 
         Args:
@@ -490,6 +591,8 @@ class DataManager:
         """
         # File products
         if flags_file is None:
+            if self.environ.uvdata is None:
+                raise ValueError('Environment uvdata not set')
             flags_file = self.concat_uvdata.with_suffix('.line_chan_flags.json')
             flags_file = self.environ.uvdata / flags_file.name
             self.log.info('Setting flags file: %s', flags_file)
@@ -506,9 +609,14 @@ class DataManager:
                     self.log.warning('Deleting all channel continuum MS')
                     os.system(f'rm -rf {cont_all}')
                 self.log.info('Calculating all channels continuum')
-                get_continuum(self.concat_uvdata, cont_all,
-                              config=self.config['continuum'],
-                              plotdir=self.environ.plots, spw='0')
+                get_continuum(
+                    self.concat_uvdata,
+                    cont_all,
+                    config=self.config['continuum'],
+                    plotdir=self.environ.plots,
+                    spw='0',
+                )
+                write_history(cont_all, self.goco_message)
             to_clean['average_all'] = cont_all
         else:
             cont_all = None
@@ -528,6 +636,8 @@ class DataManager:
                     flags = json.loads(flags_file.read_text())
                 else:
                     flags = []
+                    if self.flags is None:
+                        raise ValueError('Continuum flags not set')
                     for data in self.data:
                         flags.append(data.freq_flags_to_chan(self.flags))
                     flags = ','.join(flags)
@@ -535,31 +645,38 @@ class DataManager:
 
                 # Get flagged continuum
                 self.log.info('Calculating line-free continuum')
-                get_continuum(self.concat_uvdata, cont_avg,
-                              config=self.config['continuum'], flags=flags,
-                              plotdir=self.environ.plots, spw='0')
+                get_continuum(
+                    self.concat_uvdata,
+                    cont_avg,
+                    config=self.config['continuum'],
+                    flags=flags,
+                    plotdir=self.environ.plots,
+                    spw='0',
+                )
+                write_history(cont_avg, self.goco_message)
             to_clean['line-free'] = cont_avg
         else:
             cont_avg = None
 
         # For imaging
         if pbclean:
-            self._clean_continuum({'average_all': cont_all,
-                                   'line-free': cont_avg},
-                                  'continuum_control',
-                                  nproc=nproc,
-                                  resume=resume)
+            self._clean_continuum(
+                {'average_all': cont_all, 'line-free': cont_avg},
+                'continuum_control',
+                nproc=nproc,
+                resume=resume,
+            )
         if clean_cont:
-            self._clean_continuum({'average_all': cont_all,
-                                   'line-free': cont_avg},
-                                  'continuum',
-                                  nproc=nproc,
-                                  resume=resume)
+            self._clean_continuum(
+                {'average_all': cont_all, 'line-free': cont_avg},
+                'continuum',
+                nproc=nproc,
+                resume=resume,
+            )
 
         return cont_all, cont_avg
 
-    def get_contsub_vis(self,
-                        resume: bool = False) -> Path:
+    def get_contsub_vis(self, resume: bool = False) -> Path:
         """Calculate continuum subtracted visibilities."""
         # File products
         flags_file = self.concat_uvdata.with_suffix('.fitspec.json')
@@ -581,41 +698,48 @@ class DataManager:
                 flags = json.loads(flags_file.read_text())
             else:
                 flags = []
+                if self.flags is None:
+                    raise ValueError('Flags not set')
                 for data in self.data:
-                    flags.append(data.freq_flags_to_chan(self.flags,
-                                                         invert=True))
+                    flags.append(
+                        data.freq_flags_to_chan(self.flags, invert=True)
+                    )
                 flags = ','.join(flags)
                 flags_file.write_text(json.dumps(flags, indent=4))
 
             # Get flagged continuum
             fitorder = self.config.getint('contsub', 'fitorder', fallback=1)
-            tasks.uvcontsub(vis=f'{self.concat_uvdata}',
-                            outputvis=f'{contsub_vis}',
-                            fitorder=fitorder,
-                            fitspec=flags)
+            tasks.uvcontsub(
+                vis=f'{self.concat_uvdata}',
+                outputvis=f'{contsub_vis}',
+                fitorder=fitorder,
+                fitspec=flags,
+            )
 
         return contsub_vis
+
 
 @dataclass
 class SelfcalDataManager(DataManager):
     """Manage self-calibration data."""
+
     cont_vis: Optional[Path] = None
     """Continuum visibility name."""
 
-    def get_continuum_vis(self, resume: bool = False):
+    def set_continuum_vis(self, resume: bool = False):
         """Obtain continuum visibilities."""
         # Flags
-        flags_file = self.config.get('selfcal', 'flags_file', fallback=None)
-        if flags_file is not None:
-            flags_file = Path(flags_file)
+        try:
+            flags_file = Path(self.config.get('selfcal', 'flags_file'))
             intents = ['line-free']
-        else:
+        except (NoSectionError, NoOptionError):
+            flags_file = None
             intents = ['average_all']
 
         # Calculate visibilities
-        cont_all, cont_avg = super().get_continuum_vis(intents=intents,
-                                                       flags_file=flags_file,
-                                                       resume=resume)
+        cont_all, cont_avg = super().get_continuum_vis(
+            intents=intents, flags_file=flags_file, resume=resume
+        )
 
         # Set continuum visibilities
         if cont_all is not None:
@@ -626,13 +750,15 @@ class SelfcalDataManager(DataManager):
             raise ValueError('No continuum visibilities')
         self.log.info('Working with vis file: %s', self.cont_vis)
 
-    def clean_continuum(self,
-                        nsigma: Optional[float] = None,
-                        nproc: int = 1,
-                        suffix_ending: Optional[str] = None,
-                        tclean_nsigma: bool = False,
-                        resume: bool = False,
-                        **tclean_args) -> Dict:
+    def clean_continuum(
+        self,
+        nsigma: Optional[float] = None,
+        nproc: int = 1,
+        suffix_ending: Optional[str] = None,
+        tclean_nsigma: bool = False,
+        resume: bool = False,
+        **tclean_args,
+    ) -> dict:
         """Clean stored continuum visibilities.
 
         Args:
@@ -646,14 +772,18 @@ class SelfcalDataManager(DataManager):
         Returns:
           A dictionary with image files and thresholds.
         """
-        info = self._clean_continuum({'cont_vis': self.cont_vis},
-                                     'continuum',
-                                     nproc=nproc,
-                                     nsigma=nsigma,
-                                     suffix_ending=suffix_ending,
-                                     tclean_nsigma=tclean_nsigma,
-                                     resume=resume,
-                                     **tclean_args)
+        if self.cont_vis is None:
+            raise ValueError('Continuum visibility not set')
+        info = self._clean_continuum(
+            {'cont_vis': self.cont_vis},
+            'continuum',
+            nproc=nproc,
+            nsigma=nsigma,
+            suffix_ending=suffix_ending,
+            tclean_nsigma=tclean_nsigma,
+            resume=resume,
+            **tclean_args,
+        )
 
         return info['cont_vis']
 
@@ -661,12 +791,14 @@ class SelfcalDataManager(DataManager):
         """Initialize weights."""
         initweights(vis=f'{self.concat_uvdata}', wtmode='weight', dowtsp=True)
 
-    def self_calibrate(self,
-                       caltable: Path,
-                       solint: str,
-                       iteration: int = 0,
-                       calmode: str = 'p',
-                       resume: bool = False):
+    def self_calibrate(
+        self,
+        caltable: Path,
+        solint: str,
+        iteration: int = 0,
+        calmode: str = 'p',
+        resume: bool = False,
+    ):
         """Calculate gain table and apply it.
 
         If resume is `True`, then only the `gaincal` calculation is skipped.
@@ -687,9 +819,11 @@ class SelfcalDataManager(DataManager):
         gaintype = self.config.get('selfcal', 'gaintype', fallback='G')
         if ',' in gaintype:
             gaintype = gaintype.split(',')[iteration].strip()
-        cal_params = {'field': self.config['selfcal']['field'],
-                      'refant': self.config['selfcal']['refant'],
-                      'gaintype': gaintype}
+        cal_params = {
+            'field': self.config['selfcal']['field'],
+            'refant': self.config['selfcal']['refant'],
+            'gaintype': gaintype,
+        }
         combine = self.config.get('selfcal', 'combine', fallback=None)
         if combine is not None and ';' in combine:
             combine = combine.split(';')[iteration].strip()
@@ -706,18 +840,22 @@ class SelfcalDataManager(DataManager):
                 self.log.info('Removing calibration table')
                 rmtables(f'{caltable}')
             self.log.info('Other gaincal parameters: %s', cal_params)
-            gaincal(vis=f'{self.cont_vis}',
-                    caltable=f'{caltable}',
-                    calmode=calmode,
-                    solint=solint,
-                    **cal_params)
+            gaincal(
+                vis=f'{self.cont_vis}',
+                caltable=f'{caltable}',
+                calmode=calmode,
+                solint=solint,
+                **cal_params,
+            )
 
         # Applycal
         if 'spw' in cal_params.get('combine', ''):
             raise NotImplementedError('SPW mapping not implemented yet')
         applymode = self.config.get('selfcal', 'applymode', fallback='calonly')
         self.log.info('Apply mode: %s', applymode)
-        applycal(vis=f'{self.cont_vis}',
-                 gaintable=[f'{caltable}'],
-                 applymode=applymode,
-                 interp='linear')
+        applycal(
+            vis=f'{self.cont_vis}',
+            gaintable=[f'{caltable}'],
+            applymode=applymode,
+            interp='linear',
+        )
