@@ -1,4 +1,5 @@
 """Commonly used types."""
-from typing import Mapping
+
+from collections.abc import Mapping
 
 SectionProxy = Mapping[str, str]

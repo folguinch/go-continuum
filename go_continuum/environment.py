@@ -1,23 +1,27 @@
 """Data structures to manage information."""
+
 from typing import Optional
-from dataclasses import dataclass, asdict, InitVar
+from dataclasses import InitVar, asdict, dataclass, field
 from pathlib import Path
 
+
 @dataclass
-class Environ():
+class Environ:
     """Structures the go-continuum environment."""
+
     basedir: Path = Path('./')
     """Base directory."""
     uvdata: Optional[Path] = None
     """Directory where the generated MSs will be."""
     continuum: Optional[Path] = None
     """Directory for continuum images."""
-    plots: Optional[Path] = None
+    plots: Path = field(init=False)
     """Directory for plots."""
     check_env: InitVar[bool] = False
     """Check that directories exist."""
 
     def __post_init__(self, check_env):
+        """Initialize required variables and make directories."""
         if self.uvdata is None:
             self.uvdata = self.basedir / 'uvdata'
         if self.plots is None:
@@ -26,6 +30,7 @@ class Environ():
             self.do_check_env()
 
     def __getitem__(self, key):
+        """Return property."""
         dict_form = asdict(self)
         return dict_form[key]
 
@@ -39,9 +44,11 @@ class Environ():
         """Make directory if needed."""
         self[name].mkdir(exist_ok=True)
 
+
 @dataclass
 class GoCoEnviron(Environ):
     """Structures the go-continuum environment."""
+
     basedir: Path = Path('./')
     """Base directory."""
     uvdata: Optional[Path] = None
@@ -54,12 +61,13 @@ class GoCoEnviron(Environ):
     """Directory for continuum images."""
     clean_cubes: Optional[Path] = None
     """Directory for data cubes."""
-    plots: Optional[Path] = None
+    plots: Path = field(init=False)
     """Directory for plots."""
     check_env: InitVar[bool] = False
     """Check that directories exist."""
 
     def __post_init__(self, check_env):
+        """Define GoCo environment."""
         if self.dirty is None:
             self.dirty = self.basedir / 'dirty'
         if self.continuum_control is None:
@@ -69,4 +77,3 @@ class GoCoEnviron(Environ):
         if self.clean_cubes is None:
             self.clean_cubes = self.basedir / 'cubes'
         super().__post_init__(check_env)
-

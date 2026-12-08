@@ -40,6 +40,8 @@ if TYPE_CHECKING:
     import configparser
     import logging
 
+    from .environment import Environ
+
 CLEAN_DEFAULTS = {
     'deconvolver': 'hogbom',
     'gridder': 'standard',
@@ -119,7 +121,7 @@ class DataManager:
 
     configfile: Path
     """Configuration file name."""
-    environ: GoCoEnviron
+    environ: Environ | GoCoEnviron
     """Environment manager."""
     log: logging.Logger
     """Logging object."""
