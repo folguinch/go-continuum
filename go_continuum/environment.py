@@ -24,8 +24,7 @@ class Environ:
         """Initialize required variables and make directories."""
         if self.uvdata is None:
             self.uvdata = self.basedir / 'uvdata'
-        if self.plots is None:
-            self.plots = self.basedir / 'plots'
+        self.plots = self.basedir / 'plots'
         if check_env:
             self.do_check_env()
 
