@@ -1,11 +1,12 @@
 [tool.poetry]
-name = "go-continuum"
+name = "go-continuum-suite"
 version = "3.1.0"
 description = "Continuum subtraction pipeline for ALMA data"
 authors = ["Fernando Olguin <f.olguin.ch@gmail.com>"]
 license = "MIT"
 readme = "README.md"
-packages = [{include = "go_continuum"}]
+#packages = [{include = "go_continuum"}]
+package-mode = false
 
 [tool.poetry.dependencies]
 python = ">=3.11,<4.0"
@@ -15,6 +16,8 @@ casatools = "^6.6.0.20"
 casadata = "^2023.9.18"
 numpy = "^2.3"
 spectral-cube = "^0.6.5"
+go_continuum = { path = "packages/go-continuum", develop = true }
+#goco_helpers = { path = "packages/goco-helpers", develop = true }
 
 [build-system]
 requires = ["poetry-core"]
@@ -29,15 +32,19 @@ dev = [
     "pdoc (>=16.0.0,<17.0.0)"
 ]
 
+# ==============================================================================
+# RUFF
+# ==============================================================================
 [tool.ruff]
 line-length = 80
 target-version = "py311"
 extend-exclude = [
-    "moved_helpers",
-    "go_continuum/moved_helpers",
-    "go_continuum/old",
+    "packages/go-continuum/src/go_continuum/moved_helpers",
+    "packages/go-continuum/src/go_continuum/old",
+    "docs"
 ]
-#src = ["packages/pkg_a/src", "packages/pkg_b/src"]
+src = ["packages/go-continuum/src"] #, "packages/goco-helpers/src"]
+force-exclude = true
 
 [tool.ruff.lint]
 # Enable Pyflakes (F), pycodestyle (E), isort (I), and pyupgrade (UP)
@@ -72,18 +79,23 @@ no-lines-before = ["standard-library"]
 
 [tool.ruff.lint.per-file-ignores]
 #"src/your_package/__init__.py" = ["D400", "D415"]
-"go_continuum/__init__.py" = ["D400", "D415"]
+"**/tests/**" = ["D"] # Don't require docstrings in test files
+"packages/go-continuum/src/go_continuum/__init__.py" = ["D400", "D415"]
 
 [tool.ruff.format]
 quote-style = "single"
 indent-style = "space"
 
+# ==============================================================================
+# MYPY
+# ==============================================================================
 [tool.mypy]
 python_version = "3.11"
 #mypy_path = ["packages/pkg_a/src", "packages/pkg_b/src"]
 #packages = ["pkg_a", "pkg_b"]
-mypy_path = ["go_continuum"]
+mypy_path = ["packages/go-continuum/src"]
 #packages = ["go_continuum"]
+explicit_package_bases = true
 strict = false
 check_untyped_defs = true          # Still catch bugs inside functions without type hints
 disallow_untyped_defs = false      # Allow functions without type annotations
@@ -92,11 +104,13 @@ warn_unused_ignores = true         # Flag stale `# type: ignore` comments
 warn_redundant_casts = true
 exclude_gitignore = true
 exclude = [
-    "moved_helpers",
-    "go_continuum/moved_helpers",
-    "go_continuum/old",
+    "^packages/go-continuum/src/go_continuum/moved_helpers/.*",
+    "^packages/go-continuum/src/go_continuum/old/.*",
 ]
 
+# ==============================================================================
+# BUMP-MY-VERSION
+# ==============================================================================
 [tool.bumpversion]
 current_version = "3.1.0"   # Set this to your current version
 parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"
@@ -113,12 +127,22 @@ allow_dirty = false
 commit = true
 commit-args = "--no-verify"
 message = "Bump version: {current_version} → {new_version}"
+pre_commit_hooks = [
+    "poetry lock --no-update",
+    "git add poetry.lock",
+    "poetry run pre-commit run --all-files",
+]
 
-#[[tool.bumpversion.files]]
-#filename = "packages/pkg_a/pyproject.toml"
-#search = 'version = "{current_version}"'
-#replace = 'version = "{new_version}"'
-#
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = 'current_version = "{current_version}"'
+replace = 'current_version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "packages/go-continuum/pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
+
 #[[tool.bumpversion.files]]
 #filename = "packages/pkg_b/pyproject.toml"
 #search = 'version = "{current_version}"'

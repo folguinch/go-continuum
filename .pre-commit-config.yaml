@@ -16,4 +16,9 @@ repos:
         entry: poetry -C ./ run mypy --config-file pyproject.toml
         language: system
         types: [python]
+        exclude: |
+          (?x)^(
+              packages/go-continuum/src/go_continuum/moved_helpers/.*|
+              packages/go-continuum/src/go_continuum/old/.*
+          )
         #pass_filenames: false
