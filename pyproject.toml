@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "goco-helpers"
-version = "0.3.0"
+version = "0.4.1"
 description = "Package grouping helper functions for goco"
 authors = ["Fernando Olguin <f.olguin.ch@gmail.com>"]
 readme = "README.md"

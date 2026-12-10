@@ -1,3 +1,12 @@
+# DEPRECATED PACKAGE LOCATION
+
+This package is now available through
+[`go-continuum`](https://github.com/folguinch/go-continuum).
+Follow installation instructions there or install the standalone version:
+```bash
+pip install git+https://github.com/folguinch/go-continuum.git#subdirectory=packages/goco-helpers
+```
+
 # Helpers for go-continuum
 
 A set of tools for [`go-continuum`](https://github.com/folguinch/go-continuum)
