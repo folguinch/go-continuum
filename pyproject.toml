@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "go-continuum-suite"
-version = "3.1.0"
+version = "4.0.0"
 description = "Continuum subtraction pipeline for ALMA data"
 authors = ["Fernando Olguin <f.olguin.ch@gmail.com>"]
 license = "MIT"
@@ -10,14 +10,14 @@ package-mode = false
 
 [tool.poetry.dependencies]
 python = ">=3.11,<4.0"
-astropy = "^7.0.0"
-casatasks = "^6.6.0.20"
-casatools = "^6.6.0.20"
-casadata = "^2023.9.18"
-numpy = "^2.3"
-spectral-cube = "^0.6.5"
+#astropy = "^7.0.0"
+#casatasks = "^6.6.0.20"
+#casatools = "^6.6.0.20"
+#casadata = "^2023.9.18"
+#numpy = "^2.3"
+#spectral-cube = "^0.6.5"
 go_continuum = { path = "packages/go-continuum", develop = true }
-#goco_helpers = { path = "packages/goco-helpers", develop = true }
+goco_helpers = { path = "packages/goco-helpers", develop = true }
 
 [build-system]
 requires = ["poetry-core"]
@@ -43,7 +43,7 @@ extend-exclude = [
     "packages/go-continuum/src/go_continuum/old",
     "docs"
 ]
-src = ["packages/go-continuum/src"] #, "packages/goco-helpers/src"]
+src = ["packages/go-continuum/src", "packages/goco-helpers/src"]
 force-exclude = true
 
 [tool.ruff.lint]
@@ -81,6 +81,7 @@ no-lines-before = ["standard-library"]
 #"src/your_package/__init__.py" = ["D400", "D415"]
 "**/tests/**" = ["D"] # Don't require docstrings in test files
 "packages/go-continuum/src/go_continuum/__init__.py" = ["D400", "D415"]
+"packages/goco-helpers/src/goco_helpers/__init__.py" = ["D400", "D415"]
 
 [tool.ruff.format]
 quote-style = "single"
@@ -112,7 +113,7 @@ exclude = [
 # BUMP-MY-VERSION
 # ==============================================================================
 [tool.bumpversion]
-current_version = "3.1.0"   # Set this to your current version
+current_version = "4.0.0"   # Set this to your current version
 parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"
 serialize = ["{major}.{minor}.{patch}"]
 search = "{current_version}"

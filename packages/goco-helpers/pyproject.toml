@@ -1,10 +1,10 @@
 [tool.poetry]
 name = "goco-helpers"
-version = "0.4.1"
+version = "4.0.0"
 description = "Package grouping helper functions for goco"
 authors = ["Fernando Olguin <f.olguin.ch@gmail.com>"]
 readme = "README.md"
-packages = [{include = "goco_helpers"}]
+packages = [{include = "goco_helpers", from = "src"}]
 
 [tool.poetry.dependencies]
 python = ">=3.11,<4.0"
@@ -17,7 +17,8 @@ numpy = "^2.3"
 spectral-cube = "^0.6.5"
 
 [tool.poetry.scripts]
-config_generator = 'goco_helpers.config_generator:config_gen'
+config_generator = "goco_helpers.config_generator:config_gen"
+merge_configs = "goco_helpers.merge_configs:merge_configs"
 
 [build-system]
 requires = ["poetry-core"]
