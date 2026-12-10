@@ -286,7 +286,7 @@ def gaussian_beam(freq: u.Quantity, baseline: u.Quantity) -> u.Quantity:
     return beam.to(u.arcsec)
 
 def round_sigfig(val: Union[u.Quantity, float],
-                 sigfig: int = 1) -> Union[u.Quantity, float]:
+                 sigfig: int = 1) -> Union[u.Quantity]:
     """Round number to given number of significant figures."""
     #logval = np.rint(np.log10(val.value))
     #newval =  np.round(val.value / 10**logval, sigfig-1) * 10**logval
