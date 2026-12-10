@@ -1,7 +1,7 @@
 # packages/go-continuum/pyproject.toml
 [tool.poetry]
 name = "go-continuum"
-version = "3.1.0"
+version = "4.0.0"
 description = "Continuum subtraction pipeline for ALMA data"
 authors = ["Fernando Olguin <f.olguin.ch@gmail.com>"]
 license = "MIT"
@@ -16,6 +16,10 @@ casatools = "^6.6.0.20"
 casadata = "^2023.9.18"
 numpy = "^2.3"
 spectral-cube = "^0.6.5"
+goco_helpers = { path = "../goco-helpers", develop = true }
+
+[tool.poetry.scripts]
+config_generator = "go_continuum.goco:goco"
 
 [build-system]
 requires = ["poetry-core"]
