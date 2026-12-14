@@ -1,5 +1,7 @@
 """Argparse parent parsers commonly used."""
 
+from __future__ import annotations
+
 from typing import TYPE_CHECKING, Optional, Union
 import argparse
 
