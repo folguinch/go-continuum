@@ -50,11 +50,12 @@ import scipy.ndimage as ndi
 from astropy.coordinates import SkyCoord
 from astropy.io import fits
 from astropy.stats import sigma_clip
-from goco_helpers.image_tools import get_common_position, get_spectrum
-from goco_helpers.utils import get_func_params
 from scipy.interpolate import interp1d
 from scipy.optimize import bisect
 from scipy.stats import linregress
+
+from goco_helpers.image_tools import get_common_position, get_spectrum
+from goco_helpers.utils import get_func_params
 
 if TYPE_CHECKING:
     from configparser import SectionProxy
@@ -836,7 +837,7 @@ def afoli_iter_data(
     images: list[Path],
     config: SectionProxy,
     plot_dir: Path = Path('./'),
-    position: Optional[tuple[int, int]] = None,
+    position: Optional[SkyCoord] = None,
     outfile: Optional[Path] = None,
     resume: bool = False,
     log: Callable = print,

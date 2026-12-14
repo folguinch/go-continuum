@@ -6,26 +6,71 @@ Includes a calculator to compute:
 - Pixel sizes
 - Image sizes
 """
-from typing import Optional, List, Callable, Tuple, Union, Dict
-from datetime import datetime
+
+from __future__ import annotations
+
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    NotRequired,
+    Optional,
+    TypedDict,
+    Union,
+    overload,
+)
+from typing_extensions import Unpack
 import argparse
 import sys
+from collections.abc import Callable
+from datetime import datetime
 
-from astropy.time import Time
-from casatools import ms, synthesisutils, msmetadata, table
 import astropy.units as u
 import numpy as np
 import numpy.typing as npt
+from astropy.time import Time
+from casatools import ms, msmetadata, synthesisutils, table
+
 try:
-    import analysisUtils as au
+    import analysisUtils as AnalysisUtils
 except ImportError:
-    au = None
+    AnalysisUtils = None
 
 import goco_helpers.argparse_actions as actions
 import goco_helpers.argparse_parents as parents
 
-def get_fields(msname: 'pathlib.Path',
-               intent: str = 'OBSERVE_TARGET#ON_SOURCE'):
+if TYPE_CHECKING:
+    import pathlib
+
+
+class SPWInfo(TypedDict, total=True):
+    """SPW information dictionary type."""
+
+    min: u.Quantity
+    """Lower frequency."""
+    max: u.Quantity
+    """Upper frequency."""
+    bandwidth: u.Quantity
+    """Bandwidth."""
+    nchans: int
+    """Number of channels."""
+
+
+class UVDataInfo(TypedDict):
+    """UV data information dictionary."""
+
+    max_baseline: u.Quantity
+    """Maximum baseline."""
+    diameters: tuple[u.Quantity, ...]
+    """Antenna diameters."""
+    spw_info: dict[int, SPWInfo]
+    """SPW information."""
+    b75: NotRequired[u.Quantity | None]
+    """Baseline at 75 percentile."""
+
+
+def get_fields(
+    msname: pathlib.Path, intent: str = 'OBSERVE_TARGET#ON_SOURCE'
+) -> list[str]:
     """Get fields from MS."""
     metadata = msmetadata()
     metadata.open(f'{msname}')
@@ -34,7 +79,10 @@ def get_fields(msname: 'pathlib.Path',
 
     return fields
 
-def spws_for_names(msname: 'pathlib.Path') -> List[List[int]]:
+
+def spws_for_names(
+    msname: pathlib.Path,
+) -> list[npt.NDArray[np.int_]]:
     """SPW indices per each SPW name."""
     # Get names
     metadata = msmetadata()
@@ -43,7 +91,7 @@ def spws_for_names(msname: 'pathlib.Path') -> List[List[int]]:
     metadata.close()
 
     # Organize
-    organized = {}
+    organized: dict[tuple[int, int], npt.NDArray] = {}
     for name, vals in names.items():
         # Extract information
         units = name.split('#')
@@ -66,22 +114,24 @@ def spws_for_names(msname: 'pathlib.Path') -> List[List[int]]:
 
     return list(organized.values())
 
-def spws_per_eb(msname: 'pathlib.Path'):
+
+def spws_per_eb(msname: pathlib.Path) -> dict[int, list[int]]:
     """Determine the spws for each EB in input MS."""
-    spws = {}
+    spws: dict[int, list[int]] = {}
     names = spws_for_names(msname)
     for val in names:
         for i, spw in enumerate(val):
             try:
-                spws[i+1].append(spw)
+                spws[i + 1].append(spw)
             except KeyError:
-                spws[i+1] =  [spw]
+                spws[i + 1] = [spw]
 
     return spws
 
-def masked_spectral_axis(spw: int,
-                         flags: List[Tuple[u.Quantity]],
-                         uvdata: 'pathlib.Path') -> npt.ArrayLike:
+
+def masked_spectral_axis(
+    spw: int, flags: list[tuple[u.Quantity]], uvdata: pathlib.Path
+) -> np.ma.MaskedArray:
     """Extract a masked spectral axis in LSRK frame.
 
     Args:
@@ -90,7 +140,7 @@ def masked_spectral_axis(spw: int,
       uvdata: MS file name.
 
     Returns:
-      A masked array.
+      A masked array of spectral axis frequencies in LSRK.
     """
     # Open with MS tool
     mstool = ms()
@@ -98,29 +148,34 @@ def masked_spectral_axis(spw: int,
 
     # MS frequency axis to masked array
     freqs = mstool.cvelfreqs(spwids=[int(spw)], outframe='LSRK') * u.Hz
-    freqs = np.ma.array(freqs.to(u.GHz).value)
+    masked_freqs = np.ma.array(freqs.to(u.GHz).value)
     mstool.close()
 
     # Iterate over ranges
     for freq_range in flags:
         freq_low = min(freq_range).to(u.GHz).value
         freq_high = max(freq_range).to(u.GHz).value
-        freqs = np.ma.masked_where((freqs>=freq_low) & (freqs<=freq_high),
-                                   freqs)
+        masked_freqs = np.ma.masked_where(
+            (masked_freqs >= freq_low) & (masked_freqs <= freq_high),
+            masked_freqs,
+        )
 
-    return freqs
+    return masked_freqs
 
-def flag_freqs_to_channels(spw: int,
-                           flags: List[Tuple[u.Quantity]],
-                           uvdata: 'pathlib.Path',
-                           invert: bool = False,
-                           extend_to_border: bool = False) -> str:
+
+def flag_freqs_to_channels(
+    spw: int,
+    flags: list[tuple[u.Quantity]],
+    uvdata: pathlib.Path,
+    invert: bool = False,
+    extend_to_border: bool = False,
+) -> str:
     """Convert flags in LSRK frequencies to channels.
 
     Extracts the spectral axis from the `uvdata` in LSRK frame for a given
     `spw` and then masks all the frequency ranges in `flags`. If `invert` is
     specified the mask is inverted (i.e. the frequency ranges represent valid
-    data). 
+    data).
 
     The frequency ranges are converted to masked channels in CASA format.
 
@@ -141,9 +196,9 @@ def flag_freqs_to_channels(spw: int,
     if extend_to_border:
         clumps = np.ma.clump_masked(freqs)
         if clumps[0].start != 0:
-            freqs.mask[0:clumps[0].start] = True
+            freqs[0 : clumps[0].start] = np.ma.masked
         if clumps[-1].stop != len(freqs):
-            freqs.mask[clumps[-1].stop:len(freqs)]
+            freqs[clumps[-1].stop : len(freqs)] = np.ma.masked
 
     # Invert selection
     if invert:
@@ -156,13 +211,14 @@ def flag_freqs_to_channels(spw: int,
     min_start = len(freqs)
     max_stop = 0
     for clump in clumps:
-        spw_flags.append(f'{clump.start}~{clump.stop-1}')
+        spw_flags.append(f'{clump.start}~{clump.stop - 1}')
         min_start = min(min_start, clump.start)
         max_stop = max(max_stop, clump.stop)
 
     return ';'.join(spw_flags)
 
-def uvdata_info(msname: 'pathlib.Path', log: Callable = print):
+
+def uvdata_info(msname: pathlib.Path, log: Callable = print) -> UVDataInfo:
     """Extract information from input uv data."""
     # Open MS
     log(f'Opening MS: {msname}')
@@ -176,12 +232,17 @@ def uvdata_info(msname: 'pathlib.Path', log: Callable = print):
     log(f'Maximum baseline: {max_baseline:.0f}')
 
     # Antenna diameters
-    diameters = [val['value'] * u.Unit(val['unit'])
-                 for val in metadata.antennadiameter().values()]
-    diameters = tuple(set(diameters))
-    #is12m = all(int(val['value']) == 12
+    diameters = tuple(
+        set(
+            [
+                val['value'] * u.Unit(val['unit'])
+                for val in metadata.antennadiameter().values()
+            ]
+        )
+    )
+    # is12m = all(int(val['value']) == 12
     #            for val in metadata.antennadiameter().values())
-    #diameter = 12 * u.m if is12m else 7 * u.m
+    # diameter = 12 * u.m if is12m else 7 * u.m
     log(f'Antennae diameters: {diameters}')
 
     # Info per spw
@@ -189,25 +250,33 @@ def uvdata_info(msname: 'pathlib.Path', log: Callable = print):
     bandwidths = metadata.bandwidths()
     log(f'Number of spectral windows: {nspw}')
     log('Spectral windows:')
-    freq_ranges = {}
+    freq_ranges: dict[int, SPWInfo] = {}
     for i in range(nspw):
         chan_freqs = mstool.cvelfreqs(spwids=[i], outframe='LSRK')
-        #chan_freqs = metadata.chanfreqs(i)
-        freq_ranges[i] = {'min': np.min(chan_freqs) * u.Hz,
-                          'max': np.max(chan_freqs) * u.Hz,
-                          'bandwidth': bandwidths[i] * u.Hz,
-                          'nchans': metadata.nchan(i)}
-        log((f"{i}: {freq_ranges[i]['min'].to(u.GHz):.4f} - "
-             f"{freq_ranges[i]['max'].to(u.GHz):.4f} "
-             f"({freq_ranges[i]['bandwidth'].to(u.GHz):.3f} - "
-             f"{freq_ranges[i]['nchans']} chans)"))
+        # chan_freqs = metadata.chanfreqs(i)
+        freq_ranges[i] = {
+            'min': np.min(chan_freqs) * u.Hz,
+            'max': np.max(chan_freqs) * u.Hz,
+            'bandwidth': bandwidths[i] * u.Hz,
+            'nchans': metadata.nchan(i),
+        }
+        log(
+            f'{i}: {freq_ranges[i]["min"].to(u.GHz):.4f} - '
+            f'{freq_ranges[i]["max"].to(u.GHz):.4f} '
+            f'({freq_ranges[i]["bandwidth"].to(u.GHz):.3f} - '
+            f'{freq_ranges[i]["nchans"]} chans)'
+        )
 
     # Close MS
     mstool.close()
-    return {'max_baseline': max_baseline, 'diameters': diameters,
-            'spw_info': freq_ranges}
+    return {
+        'max_baseline': max_baseline,
+        'diameters': diameters,
+        'spw_info': freq_ranges,
+    }
 
-def write_history(msname: 'pathlib.Path', message: str, origin: str = 'goco'):
+
+def write_history(msname: pathlib.Path, message: str, origin: str = 'goco'):
     """Write message to MS history."""
     # Open history table and add one row
     tb = table()
@@ -228,15 +297,18 @@ def write_history(msname: 'pathlib.Path', message: str, origin: str = 'goco'):
     tb.putcell('APPLICATION', row, 'python')
     tb.putcell('CLI_COMMAND', row, [''])
     tb.putcell('APP_PARAMS', row, [''])
-    
+
     # Save and close
     tb.flush()
     tb.close()
 
-def max_chan_width(freq: u.Quantity,
-                   diameter: u.Quantity,
-                   max_baseline: u.Quantity,
-                   reduction: float = 0.99) -> Tuple[u.Quantity, u.Quantity]:
+
+def max_chan_width(
+    freq: u.Quantity,
+    diameter: u.Quantity,
+    max_baseline: u.Quantity,
+    reduction: float = 0.99,
+) -> tuple[u.Quantity, u.Quantity]:
     """Calculate the maximum channel width.
 
     Given the desired reduction in peak response value, it calculates the
@@ -254,22 +326,31 @@ def max_chan_width(freq: u.Quantity,
       Maximum channel width using a Gaussian response.
       Maximum channel width using a square bandpass.
     """
-    chan_width = (freq * 2 * np.sqrt(np.log(2)) * diameter / max_baseline *
-                  np.sqrt(1/reduction**2 - 1))
+    chan_width = (
+        freq
+        * 2
+        * np.sqrt(np.log(2))
+        * diameter
+        / max_baseline
+        * np.sqrt(1 / reduction**2 - 1)
+    )
 
     return chan_width.to(u.MHz), 1.46664 * chan_width.to(u.MHz)
 
-def find_near_exact_denominator(num: int, den: int,
-                                direction: str = 'up') -> Tuple[int, int]:
+
+def find_near_exact_denominator(
+    num: int, den: int, direction: str = 'up'
+) -> tuple[int, int]:
     """Find a closer common denominator to the input one."""
     if num % den == 0:
-        return den, num//den
+        return den, num // den
     else:
         if direction == 'up':
             inc = 1
         else:
             inc = -1
         return find_near_exact_denominator(num, den + inc, direction=direction)
+
 
 def gaussian_primary_beam(freq: u.Quantity, diameter: u.Quantity) -> u.Quantity:
     """Calculate the angular size of a Gaussian primary beam."""
@@ -278,6 +359,7 @@ def gaussian_primary_beam(freq: u.Quantity, diameter: u.Quantity) -> u.Quantity:
     pb = b * wvl / diameter * u.rad
     return pb.to(u.arcsec)
 
+
 def gaussian_beam(freq: u.Quantity, baseline: u.Quantity) -> u.Quantity:
     """Estimate the synthetize Gaussian beam size."""
     wvl = freq.to(u.m, equivalencies=u.spectral())
@@ -285,30 +367,52 @@ def gaussian_beam(freq: u.Quantity, baseline: u.Quantity) -> u.Quantity:
 
     return beam.to(u.arcsec)
 
-def round_sigfig(val: Union[u.Quantity, float],
-                 sigfig: int = 1) -> Union[u.Quantity]:
+
+def round_sigfig(val: u.Quantity, sigfig: int = 1) -> Union[u.Quantity]:
     """Round number to given number of significant figures."""
-    #logval = np.rint(np.log10(val.value))
-    #newval =  np.round(val.value / 10**logval, sigfig-1) * 10**logval
+    # logval = np.rint(np.log10(val.value))
+    # newval =  np.round(val.value / 10**logval, sigfig-1) * 10**logval
     newval = float(f'{val.value:.{sigfig}g}')
 
     return newval * val.unit
 
-def baseline_percentile(msname: 'pathlib.Path',
-                        percentile: float) -> float:
+
+def baseline_percentile(
+    msname: pathlib.Path, percentile: float
+) -> u.Quantity | None:
     """Get the baseline length at `percentile`."""
-    if au is None:
+    if AnalysisUtils is None or msname is None:
         return None
-    vals = au.getBaselineStats(f'{msname}', percentile=percentile)
+    vals = AnalysisUtils.getBaselineStats(f'{msname}', percentile=percentile)
 
     return vals[0] * u.m
 
-def get_widths(msname: Optional['pathlib.Path'] = None,
-               reduction: float = 0.99,
-               log: Callable = print,
-               **ms_info) -> List[int]:
+
+@overload
+def get_widths(
+    msname: Optional[pathlib.Path] = None,
+    reduction: float = 0.99,
+    log: Callable = print,
+) -> list[int]: ...
+
+
+@overload
+def get_widths(
+    msname: Optional[pathlib.Path] = None,
+    reduction: float = 0.99,
+    log: Callable = print,
+    **ms_info: Unpack[UVDataInfo],
+) -> list[int]: ...
+
+
+def get_widths(
+    msname: Optional[pathlib.Path] = None,
+    reduction: float = 0.99,
+    log: Callable = print,
+    **uv_info: Any,
+) -> list[int]:
     """Calculate optimal widths for channel binning.
-    
+
     Values accepted keyword arguments:
     - `diameters`: sequence of antenna diameters.
     - `max_baseline`: longest baseline.
@@ -318,11 +422,14 @@ def get_widths(msname: Optional['pathlib.Path'] = None,
       msname: Optional. MS file name.
       reduction: Optional. Reduction in peak response.
       log: Optional. Logging function.
-      ms_info: Optional. Parameters in case `msname` is not given.
+      uv_info: Optional. Parameters in case `msname` is not given.
     """
     # Get info value
+    ms_info: UVDataInfo
     if msname is not None:
         ms_info = uvdata_info(msname, log=log)
+    else:
+        ms_info = uv_info  # type: ignore[assignment]
 
     # Extract some quantities
     diameters = ms_info['diameters']
@@ -334,14 +441,12 @@ def get_widths(msname: Optional['pathlib.Path'] = None,
     widths = []
     for spw, info in ms_info['spw_info'].items():
         # Get values
-        max_width_min = max_chan_width(info['min'],
-                                       min(diameters),
-                                       max_baseline,
-                                       reduction=reduction)
-        max_width_max = max_chan_width(info['max'],
-                                       min(diameters),
-                                       max_baseline,
-                                       reduction=reduction)
+        max_width_min = max_chan_width(
+            info['min'], min(diameters), max_baseline, reduction=reduction
+        )
+        max_width_max = max_chan_width(
+            info['max'], min(diameters), max_baseline, reduction=reduction
+        )
 
         # Log
         print('-' * 80)
@@ -355,22 +460,47 @@ def get_widths(msname: Optional['pathlib.Path'] = None,
         if ngroups <= 1:
             binsize = info['nchans']
         else:
-            ngroups, binsize = find_near_exact_denominator(info['nchans'],
-                                                           ngroups)
+            ngroups, binsize = find_near_exact_denominator(
+                info['nchans'], ngroups
+            )
         log(f'Minumum value of maximum widths: {max_width:.3f}')
-        log((f"SPW bandwidth: {info['bandwidth']} "
-             f' ({ngroups} groups of {binsize} channels)'))
+        log(
+            f'SPW bandwidth: {info["bandwidth"]} '
+            f' ({ngroups} groups of {binsize} channels)'
+        )
 
         # Store value
         widths.append(binsize)
 
     return widths
 
-def imaging_parameters(msname: Optional['pathlib.Path'] = None,
-                       oversample: float = 5.,
-                       pbcoverage: float = 2.,
-                       log: Callable = print,
-                       **ms_info) -> Dict:
+
+@overload
+def imaging_parameters(
+    msname: Optional[pathlib.Path] = None,
+    oversample: float = 5.0,
+    pbcoverage: float = 2.0,
+    log: Callable[..., Any] = print,
+) -> dict[str, Any]: ...
+
+
+@overload
+def imaging_parameters(
+    msname: Optional[pathlib.Path] = None,
+    oversample: float = 5.0,
+    pbcoverage: float = 2.0,
+    log: Callable[..., Any] = print,
+    **ms_info: Unpack[UVDataInfo],
+) -> dict[str, Any]: ...
+
+
+def imaging_parameters(
+    msname: Optional[pathlib.Path] = None,
+    oversample: float = 5.0,
+    pbcoverage: float = 2.0,
+    log: Callable[..., Any] = print,
+    **uv_info: Any,
+) -> dict[str, Any]:
     """Determine imaging parameters from uv data.
 
     Values accepted for keyword arguments:
@@ -383,11 +513,22 @@ def imaging_parameters(msname: Optional['pathlib.Path'] = None,
       oversample: Optional. Number of pixels per beam.
       pbcoverage: Optional. Image size in terms of primary beam size.
       log: Optional. Logging function.
-      ms_info: Optional. Parameters in case `msname` is not given.
+      uv_info: Optional. Parameters in case `msname` is not given.
     """
     # Get info value
+    ms_info: UVDataInfo
     if msname is not None:
         ms_info = uvdata_info(msname, log=log)
+    elif msname is None:
+        missing = UVDataInfo.__required_keys__ - uv_info.keys()
+        if missing:
+            raise TypeError(
+                f'Missing required keyword arguments: {sorted(missing)}'
+            )
+        else:
+            ms_info = uv_info  # type: ignore[assignment]
+    else:
+        raise ValueError('Cannot determine imaging paramters')
 
     # Get some values
     su = synthesisutils()
@@ -424,7 +565,11 @@ def imaging_parameters(msname: Optional['pathlib.Path'] = None,
     params['spws'] = ','.join(spws)
 
     # Get b75
-    b75 = baseline_percentile(msname, 75)
+    b75: u.Quantity | None
+    if msname is not None:
+        b75 = baseline_percentile(msname, 75)
+    else:
+        b75 = ms_info.get('b75')
     if b75 is not None:
         params['b75'] = f'{b75.value:.1f} {b75.unit}'
 
@@ -434,21 +579,26 @@ def imaging_parameters(msname: Optional['pathlib.Path'] = None,
 
     return params
 
+
 def _get_uvdata_info(args: argparse.Namespace):
     args.info = uvdata_info(args.uvdata[0], log=args.log.info)
 
+
 def _max_chan_width(args: argparse.Namespace):
-    get_widths(reduction=args.reduction[0],
-               log=args.log.info,
-               **args.info)
+    get_widths(reduction=args.reduction[0], log=args.log.info, **args.info)
+
 
 def _imaging_parameters(args: argparse.Namespace):
-    imaging_parameters(oversample=args.oversample[0],
-                       pbcoverage=args.pbcoverage[0],
-                       log=args.log.info,
-                       **args.info)
+    imaging_parameters(
+        oversample=args.oversample[0],
+        pbcoverage=args.pbcoverage[0],
+        log=args.log.info,
+        **args.info,
+    )
 
-def calculator(args: Optional[List] = None) -> None:
+
+def calculator(args: Optional[list] = None) -> None:
+    """Collect UV data information and claculate imaging parameters."""
     # Steps
     steps = [_get_uvdata_info, _max_chan_width, _imaging_parameters]
 
@@ -463,27 +613,42 @@ def calculator(args: Optional[List] = None) -> None:
         parents=args_parents,
         conflict_handler='resolve',
     )
-    parser.add_argument('--oversample', nargs=1, type=float,
-                        default=[5.],
-                        help='Number of pixels per beam')
-    parser.add_argument('--pbcoverage', nargs=1, type=float,
-                        default=[2.],
-                        help='Image size in terms of primary beam size')
-    parser.add_argument('-r', '--reduction', nargs=1, type=float,
-                        default=[0.99],
-                        help='reduction in the peak response')
-    parser.add_argument('uvdata', nargs=1, action=actions.CheckDir,
-                        help='uv data MS name')
+    parser.add_argument(
+        '--oversample',
+        nargs=1,
+        type=float,
+        default=[5.0],
+        help='Number of pixels per beam',
+    )
+    parser.add_argument(
+        '--pbcoverage',
+        nargs=1,
+        type=float,
+        default=[2.0],
+        help='Image size in terms of primary beam size',
+    )
+    parser.add_argument(
+        '-r',
+        '--reduction',
+        nargs=1,
+        type=float,
+        default=[0.99],
+        help='reduction in the peak response',
+    )
+    parser.add_argument(
+        'uvdata', nargs=1, action=actions.CheckDir, help='uv data MS name'
+    )
     parser.set_defaults(info=None)
 
     # Check args
     if args is None:
         args = sys.argv[1:]
-    args = parser.parse_args(args)
+    parsed_args = parser.parse_args(args)
 
     # Run through steps
     for step in steps:
-        step(args)
+        step(parsed_args)
+
 
 if __name__ == '__main__':
     calculator(sys.argv[1:])

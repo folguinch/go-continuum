@@ -82,6 +82,9 @@ no-lines-before = ["standard-library"]
 "**/tests/**" = ["D"] # Don't require docstrings in test files
 "packages/go-continuum/src/go_continuum/__init__.py" = ["D400", "D415"]
 "packages/goco-helpers/src/goco_helpers/__init__.py" = ["D400", "D415"]
+# This is run within CASA so tclean doesn't need to be imported
+"packages/goco-helpers/src/goco_helpers/run_tclean_parallel.py" = ["F821"]
+
 
 [tool.ruff.format]
 quote-style = "single"
@@ -107,6 +110,7 @@ exclude_gitignore = true
 exclude = [
     "^packages/go-continuum/src/go_continuum/moved_helpers/.*",
     "^packages/go-continuum/src/go_continuum/old/.*",
+    "^packages/goco-helpers/src/goco_helpers/run_tclean_parallel.py",
 ]
 
 # ==============================================================================

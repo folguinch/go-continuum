@@ -4,11 +4,13 @@ This is a compilation of functions for loading and configuring the logging
 system. It also implements a `LoggedObject` class that can be inherited in
 order to implement logging for the class.
 """
-from datetime import datetime
-from logging import handlers
+
 from typing import Optional, Union
 import logging
 import pathlib
+from datetime import datetime
+from logging import handlers
+
 
 def get_level(loglevel):
     """Convert to numeric logging level."""
@@ -17,8 +19,10 @@ def get_level(loglevel):
         raise ValueError(f'Invalid log level: {loglevel}')
     return numeric_level
 
-def get_stdout_format(level: int = logging.INFO,
-                      timestamp: bool = False) -> str:
+
+def get_stdout_format(
+    level: int = logging.INFO, timestamp: bool = False
+) -> str:
     """Determines the stdout format.
 
     Args:
@@ -39,8 +43,9 @@ def get_stdout_format(level: int = logging.INFO,
     return fmt
 
 
-def get_stdout_handler(level: int, timestamp: bool = False,
-                       fmt: Optional[str] = None) -> logging.StreamHandler:
+def get_stdout_handler(
+    level: int, timestamp: bool = False, fmt: Optional[str] = None
+) -> logging.StreamHandler:
     """Create an standard output handler with the given log level.
 
     Args:
@@ -56,34 +61,49 @@ def get_stdout_handler(level: int, timestamp: bool = False,
 
     return sh
 
-def get_file_handler(level: int, filename: Union[str, pathlib.Path],
-                     timestamp: bool = False, max_bytes: int = 5242880,
-                     backup_count: int = 5,
-                     fmt: Optional = None) -> handlers.RotatingFileHandler:
+
+def get_file_handler(
+    level: int,
+    filename: Union[str, pathlib.Path],
+    timestamp: bool = False,
+    max_bytes: int = 5242880,
+    backup_count: int = 5,
+    fmt: Optional[str] = None,
+) -> handlers.RotatingFileHandler:
     """Create a file logging handler.
 
     Args:
       level: logging level.
       filename: logging file name
+      timestamp: Optional. Add time to file name?
+      max_bytes: Optional. Maximum size of logger file.
+      backup_count: Optional. Number of log files for rotation.
+      fmt: Optional. Logging line format.
     """
     filename = pathlib.Path(filename).expanduser().resolve()
     if timestamp:
         tstamp = '.' + datetime.now().isoformat(timespec='milliseconds')
         filename = filename.with_suffix(tstamp + filename.suffix)
     if fmt is None:
-        fmt = ('%(asctime)s [%(levelname)s] - %(filename)s '
-               '(%(funcName)s:%(lineno)s): %(message)s')
-    fh = handlers.RotatingFileHandler(filename, maxBytes=max_bytes,
-                                      backupCount=backup_count)
+        fmt = (
+            '%(asctime)s [%(levelname)s] - %(filename)s '
+            '(%(funcName)s:%(lineno)s): %(message)s'
+        )
+    fh = handlers.RotatingFileHandler(
+        filename, maxBytes=max_bytes, backupCount=backup_count
+    )
     fh.setLevel(level)
     fh.setFormatter(logging.Formatter(fmt))
 
     return fh
 
-def _levels_from_verbose(verbose: str,
-                         stdoutlevel: int = logging.INFO,
-                         filelevel: int = logging.DEBUG,
-                         timestamp: bool = False) -> dict:
+
+def _levels_from_verbose(
+    verbose: str | None,
+    stdoutlevel: int = logging.INFO,
+    filelevel: int = logging.DEBUG,
+    timestamp: bool = False,
+) -> dict:
     """Return logging levels depending on the verbose value.
 
     Accepted verbose values are:
@@ -119,14 +139,17 @@ def _levels_from_verbose(verbose: str,
 
     return levels
 
-def get_logger(name: str,
-               filename: Union[None, str, pathlib.Path] = None,
-               verbose: Optional[str] = None,
-               timestamp: bool = False,
-               stdoutlevel: int = logging.INFO,
-               filelevel: int = logging.DEBUG,
-               max_bytes: int = 5242880,
-               backup_count: int = 5) -> logging.Logger:
+
+def get_logger(
+    name: str,
+    filename: Union[None, str, pathlib.Path] = None,
+    verbose: Optional[str] = None,
+    timestamp: bool = False,
+    stdoutlevel: int = logging.INFO,
+    filelevel: int = logging.DEBUG,
+    max_bytes: int = 5242880,
+    backup_count: int = 5,
+) -> logging.Logger:
     """Creates a new logger.
 
     Verbose levels overwrite the other parameter values. Accepted `verbose`
@@ -152,8 +175,12 @@ def get_logger(name: str,
       backup_count: optional; maximum number of log files to rotate.
     """
     # Filter verbose
-    levels = _levels_from_verbose(verbose, stdoutlevel=stdoutlevel,
-                                  filelevel=filelevel, timestamp=timestamp)
+    levels = _levels_from_verbose(
+        verbose,
+        stdoutlevel=stdoutlevel,
+        filelevel=filelevel,
+        timestamp=timestamp,
+    )
 
     # Create logger
     logger = logging.getLogger(name)
@@ -162,16 +189,18 @@ def get_logger(name: str,
 
         # File handler
         if filename is not None:
-            fh = get_file_handler(levels['file'], filename,
-                                  timestamp=levels['timestamp'],
-                                  max_bytes=max_bytes,
-                                  backup_count=backup_count)
+            fh = get_file_handler(
+                levels['file'],
+                filename,
+                timestamp=levels['timestamp'],
+                max_bytes=max_bytes,
+                backup_count=backup_count,
+            )
         else:
             fh = None
 
         # Stream handler
-        sh = get_stdout_handler(levels['stdout'],
-                                timestamp=levels['timestamp'])
+        sh = get_stdout_handler(levels['stdout'], timestamp=levels['timestamp'])
 
         # Register handlers
         if fh is not None:
@@ -180,10 +209,13 @@ def get_logger(name: str,
 
     return logger
 
-def get_stdout_logger(name: str,
-                      verbose: Optional[str] = None,
-                      timestamp: bool = False,
-                      level: int = logging.INFO) -> logging.Logger:
+
+def get_stdout_logger(
+    name: str,
+    verbose: Optional[str] = None,
+    timestamp: bool = False,
+    level: int = logging.INFO,
+) -> logging.Logger:
     """Creates a new standard output logger.
 
     Args:
@@ -192,17 +224,25 @@ def get_stdout_logger(name: str,
       timestamp: optional; add timestamp to log file name.
       level: optional; logging level fot std output logging.
     """
-    return get_logger(name, filename=None, verbose=verbose,
-                      timestamp=timestamp, stdoutlevel=level)
+    return get_logger(
+        name,
+        filename=None,
+        verbose=verbose,
+        timestamp=timestamp,
+        stdoutlevel=level,
+    )
 
-def update_logger(logger: logging.Logger,
-                  filename: Union[None, str, pathlib.Path] = None,
-                  verbose: Optional[str] = None,
-                  timestamp: bool = False,
-                  stdoutlevel: int = logging.INFO,
-                  filelevel: int = logging.DEBUG,
-                  max_bytes: int = 5242880,
-                  backup_count: int = 5) -> logging.Logger:
+
+def update_logger(
+    logger: logging.Logger,
+    filename: Union[None, str, pathlib.Path] = None,
+    verbose: Optional[str] = None,
+    timestamp: bool = False,
+    stdoutlevel: int = logging.INFO,
+    filelevel: int = logging.DEBUG,
+    max_bytes: int = 5242880,
+    backup_count: int = 5,
+) -> logging.Logger:
     """Update logger handlers.
 
     Args:
@@ -219,8 +259,12 @@ def update_logger(logger: logging.Logger,
       An updated logger instance.
     """
     # Updated levels
-    levels = _levels_from_verbose(verbose, stdoutlevel=stdoutlevel,
-                                  filelevel=filelevel, timestamp=timestamp)
+    levels = _levels_from_verbose(
+        verbose,
+        stdoutlevel=stdoutlevel,
+        filelevel=filelevel,
+        timestamp=timestamp,
+    )
     # Loop through the handlers
     nfilehandlers = 0
     for handler in logger.handlers:
@@ -233,19 +277,24 @@ def update_logger(logger: logging.Logger,
             handler.setLevel(levels['stdout'])
 
             # Update format
-            fmt = get_stdout_format(level=levels['stdout'],
-                                    timestamp=levels['timestamp'])
+            fmt = get_stdout_format(
+                level=levels['stdout'], timestamp=levels['timestamp']
+            )
             handler.setFormatter(logging.Formatter(fmt))
 
     # Create file handler if needed
     if nfilehandlers == 0 and filename is not None:
-        fh = get_file_handler(levels['file'], filename,
-                              timestamp=levels['timestamp'],
-                              max_bytes=max_bytes,
-                              backup_count=backup_count)
+        fh = get_file_handler(
+            levels['file'],
+            filename,
+            timestamp=levels['timestamp'],
+            max_bytes=max_bytes,
+            backup_count=backup_count,
+        )
         logger.addHandler(fh)
 
     return logger
+
 
 class LoggedObject:
     """Object for logging information to stdout.
@@ -259,6 +308,7 @@ class LoggedObject:
       log: logger object.
       enabled: enable or disable logging.
     """
+
     enabled = True
     _log = get_stdout_logger('LoggedObject')
 
@@ -266,8 +316,7 @@ class LoggedObject:
         """Initialize the object and apply options."""
         self._log = get_logger(name, **kwargs)
 
-    def _log_message(self, message: str,
-                     log_level: int = logging.INFO) -> None:
+    def _log_message(self, message: str, log_level: int = logging.INFO) -> None:
         """Log a message with the given level."""
         if self.enabled:
             self._log.log(log_level, message)

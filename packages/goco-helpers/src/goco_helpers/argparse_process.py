@@ -1,20 +1,27 @@
 """Argument parser processing tools."""
-#from typing import List
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 from configparser import ConfigParser, NoSectionError
-#from pathlib import Path
 
-from .clean_tasks import get_tclean_params#, compute_dirty
-#from .data_handler import DataHandler
-#from .utils import get_spws_indices
+from .clean_tasks import get_tclean_params  # , compute_dirty
 
-#def set_casa_logging(args: 'argparse.Namespace') -> None:
+# from .data_handler import DataHandler
+# from .utils import get_spws_indices
+
+# def set_casa_logging(args: 'argparse.Namespace') -> None:
 #    """Set casalog log file from argument parser object."""
 #    # Logging
 #    if args.logfile is not None:
 #        args.log.setlogfile(args.logfile[0])
 #    args.log.showconsole(True)
 
-def set_config(args: 'argparse.Namespace'):
+if TYPE_CHECKING:
+    import argparse
+
+
+def set_config(args: argparse.Namespace):
     """Setup the `config` value in `args`.
 
     It assumes:
@@ -22,7 +29,7 @@ def set_config(args: 'argparse.Namespace'):
     - A `configfile` arguments exists in the parser.
     - The initial value of `config` is a dictionary with default values for the
       `configparser`, or None.
-    
+
     An optional `section` value can be stored in the argument parser, in such
     case a `section_proxy` is returned.
     """
@@ -37,20 +44,20 @@ def set_config(args: 'argparse.Namespace'):
             args.log.info('Setting section: %s', args.section)
             args.config = args.config[args.section]
         else:
-            raise NoSectionError(
-                f'Section {args.section} does not exists'
-            )
+            raise NoSectionError(f'Section {args.section} does not exists')
     except TypeError as exc:
         if args.section[0] in args.config:
             args.log.info('Setting section: %s', args.section[0])
             args.config = args.config[args.section[0]]
         else:
             raise NoSectionError(
-                f'Section {args.section[0]} does not exists') from exc
+                f'Section {args.section[0]} does not exists'
+            ) from exc
     except AttributeError:
         args.log.info('No specific section requested')
 
-#def get_data(args: 'argparse.Namespace') -> List[DataHandler]:
+
+# def get_data(args: 'argparse.Namespace') -> List[DataHandler]:
 #    """Get the data necessary for goco.
 #
 #    Each element of the output list is a `DataHandler` storing information
@@ -77,7 +84,8 @@ def set_config(args: 'argparse.Namespace'):
 #
 #    return data
 
-def set_tclean_params(args: 'argparse.Namespace'):
+
+def set_tclean_params(args: argparse.Namespace):
     """Store `tclean` parameters in args.
 
     It assumes that `tclean_params` and `config` arguments exist in the parser.
@@ -87,7 +95,8 @@ def set_tclean_params(args: 'argparse.Namespace'):
     args.tclean_params = tclean_pars
     args.log.info('tclean non-default parameters: %s', tclean_pars)
 
-#def prep_data(args: 'argparse.Namespace') -> None:
+
+# def prep_data(args: 'argparse.Namespace') -> None:
 #    """Prepare available data.
 #
 #    - Read the configuration file.
@@ -113,7 +122,7 @@ def set_tclean_params(args: 'argparse.Namespace'):
 #    else:
 #        args.log.info('Found %i measurement sets', len(args.uvdata))
 #
-#def goco_pipe(args: 'argparse.Namespace'):
+# def goco_pipe(args: 'argparse.Namespace'):
 #    """Process data following the requested steps.
 #
 #    - It reads the uvdata to get the number of spectral windows per uvdata, and

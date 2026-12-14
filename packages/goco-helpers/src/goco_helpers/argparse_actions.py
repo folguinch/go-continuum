@@ -1,25 +1,29 @@
 """Collection of actions to process diferent command line inputs."""
-from typing import List, Union
-#from glob import glob
+
+from typing import Union
 import argparse
-#import configparser
-#import os
+
+# import configparser
+# import os
 import pathlib
+from collections.abc import Sequence
 
-#from astropy.io import fits
-#from spectral_cube import SpectralCube
-#import astropy.coordinates as apycoord
-#import astropy.units as u
-#import astropy.wcs as apwcs
-#import numpy as np
-
-#from ..array_utils import load_mixed_struct_array, load_struct_array
+# from astropy.io import fits
+# from spectral_cube import SpectralCube
+# import astropy.coordinates as apycoord
+# import astropy.units as u
+# import astropy.wcs as apwcs
+# import numpy as np
+# from ..array_utils import load_mixed_struct_array, load_struct_array
 from .logger import get_stdout_logger, update_logger
 
-def validate_path(path: pathlib.Path,
-                  check_is_file: bool = False,
-                  check_is_dir: bool = False,
-                  mkdir: bool = False):
+
+def validate_path(
+    path: pathlib.Path,
+    check_is_file: bool = False,
+    check_is_dir: bool = False,
+    mkdir: bool = False,
+):
     """Performs several checks on input path.
 
     Args:
@@ -27,24 +31,28 @@ def validate_path(path: pathlib.Path,
       check_is_file: optional; check whether is file and exists.
       check_is_dir: optional; check whther is a directory and exists.
       mkdir: optional; make directories if they do not exist.
+
     Returns:
       A validated resolved pathlib.Path object
     """
     path = path.expanduser().resolve()
     if check_is_file and not path.is_file():
-        raise IOError(f'{path} does not exist')
+        raise OSError(f'{path} does not exist')
     elif check_is_dir or mkdir:
         if not path.is_dir() and not mkdir:
-            raise IOError(f'{path} directory does not exist')
+            raise OSError(f'{path} directory does not exist')
         else:
             path.mkdir(parents=True, exist_ok=True)
 
     return path
 
-def validate_paths(filenames: Union[str, List[str]],
-                   check_is_file: bool = False,
-                   check_is_dir: bool = False,
-                   mkdir: bool = False):
+
+def validate_paths(
+    filenames: Union[str, Sequence[str]],
+    check_is_file: bool = False,
+    check_is_dir: bool = False,
+    mkdir: bool = False,
+) -> pathlib.Path | list[pathlib.Path]:
     """Performs several checks on input list of file names.
 
     Args:
@@ -52,26 +60,37 @@ def validate_paths(filenames: Union[str, List[str]],
       check_is_file: optional; check whether is file and exists.
       check_is_dir: optional; check whther is a directory and exists.
       mkdir: optional; make directories if they do not exist.
+
     Returns:
-      Validate path.Path from the input strings.
+      Validated path or list of paths from the input strings.
     """
-    try:
+    validated: pathlib.Path | list[pathlib.Path]
+    if isinstance(filenames, str):
         # Case single string file name
         validated = pathlib.Path(filenames)
-        validated = validate_path(validated, check_is_file=check_is_file,
-                                  check_is_dir=check_is_dir, mkdir=mkdir)
-    except TypeError:
+        validated = validate_path(
+            validated,
+            check_is_file=check_is_file,
+            check_is_dir=check_is_dir,
+            mkdir=mkdir,
+        )
+    else:
         # Case multiple file names
         validated = []
         for filename in filenames:
             aux = pathlib.Path(filename)
-            aux = validate_path(aux, check_is_file=check_is_file,
-                                check_is_dir=check_is_dir, mkdir=mkdir)
+            aux = validate_path(
+                aux,
+                check_is_file=check_is_file,
+                check_is_dir=check_is_dir,
+                mkdir=mkdir,
+            )
             validated.append(aux)
 
     return validated
 
-#def split_values(values: list):
+
+# def split_values(values: list):
 #    """Split the input values when quotations are used in `bash`.
 #
 #    Args:
@@ -84,7 +103,7 @@ def validate_paths(filenames: Union[str, List[str]],
 #    return vals
 
 # Loader actions
-#class LoadConfig(argparse.Action):
+# class LoadConfig(argparse.Action):
 #    """Action class for loading a configuration file in argparse."""
 #
 #    def __call__(self, parser, namespace, values, option_string=None):
@@ -93,14 +112,14 @@ def validate_paths(filenames: Union[str, List[str]],
 #        config.read(values)
 #        setattr(namespace, self.dest, config)
 #
-#class LoadArray(argparse.Action):
+# class LoadArray(argparse.Action):
 #    """Action class for loading a np.array from command line."""
 #
 #    def __call__(self, parser, namespace, values, option_string=None):
 #        array = np.array(values, dtype=float)
 #        setattr(namespace, self.dest, array)
 #
-#class ArrayFromRange(argparse.Action):
+# class ArrayFromRange(argparse.Action):
 #    """Action class for creating a np.array with linspace from command line"""
 #
 #    def __init__(self, option_strings, dest, nargs=2, **kwargs):
@@ -128,14 +147,14 @@ def validate_paths(filenames: Union[str, List[str]],
 #        value = fn(start, stop, n)
 #        setattr(namespace, self.dest, value)
 #
-#class LoadStructArray(argparse.Action):
+# class LoadStructArray(argparse.Action):
 #    """Load an structured np.array from file."""
 #
 #    def __call__(self, parser, namespace, values, option_string=None):
 #        array = load_struct_array(validate_paths(values, check_is_file=True))
 #        setattr(namespace, self.dest, array)
 #
-#class LoadMixedStructArray(argparse.Action):
+# class LoadMixedStructArray(argparse.Action):
 #    """Load a mixed structured np.array from file."""
 #
 #    def __call__(self, parser, namespace, values, option_string=None):
@@ -143,7 +162,7 @@ def validate_paths(filenames: Union[str, List[str]],
 #            validate_paths(values, check_is_file=True))
 #        setattr(namespace, self.dest, array)
 #
-#class LoadTXTArray(argparse.Action):
+# class LoadTXTArray(argparse.Action):
 #    """Load an np.array from file."""
 #
 #    def __call__(self, parser, namespace, values, option_string=None):
@@ -151,7 +170,7 @@ def validate_paths(filenames: Union[str, List[str]],
 #                           dtype=float)
 #        setattr(namespace, self.dest, array)
 #
-#class LoadFITS(argparse.Action):
+# class LoadFITS(argparse.Action):
 #    """Action for loading a FITS file with astropy"""
 #
 #    def __call__(self, parser, namespace, values, option_string=None):
@@ -164,7 +183,7 @@ def validate_paths(filenames: Union[str, List[str]],
 #                vals += [fits.open(val)[0]]
 #        setattr(namespace, self.dest, vals)
 
-#class LoadCube(argparse.Action):
+# class LoadCube(argparse.Action):
 #    """Action for loading an SpectralCube"""
 #
 #    def __call__(self, parser, namespace, values, option_string=None):
@@ -177,14 +196,14 @@ def validate_paths(filenames: Union[str, List[str]],
 #                vals += [SpectralCube.read(val)]
 #        setattr(namespace, self.dest, vals)
 #
-#class LoadDust(argparse.Action):
+# class LoadDust(argparse.Action):
 #    """Action for loading dust files"""
 #
 #    def __call__(self, parser, namespace, values, option_string=None):
 #        dust = Dust(values)
 #        setattr(namespace, self.dest, dust)
 
-#class LoadTable(argparse.Action):
+# class LoadTable(argparse.Action):
 #    """Action for loading astropy Tables"""
 #
 #    def __call__(self, parser, namespace, values, option_string=None):
@@ -205,7 +224,7 @@ def validate_paths(filenames: Union[str, List[str]],
 #        setattr(namespace, self.dest, table)
 
 # Lists actions
-#class ListFromFile(argparse.Action):
+# class ListFromFile(argparse.Action):
 #    """Load a list of strings from file."""
 #
 #    def __init__(self, option_strings, dest, nargs=None, **kwargs):
@@ -219,7 +238,7 @@ def validate_paths(filenames: Union[str, List[str]],
 #
 #        setattr(namespace, self.dest, flist)
 #
-#class ListFromRegex(argparse.Action):
+# class ListFromRegex(argparse.Action):
 #    """Load a list of files from a regular expression."""
 #
 #    def __init__(self, option_strings, dest, nargs=None, **kwargs):
@@ -233,7 +252,7 @@ def validate_paths(filenames: Union[str, List[str]],
 #        setattr(namespace, self.dest, flist)
 #
 ## Quantity actions
-#class ReadQuantity(argparse.Action):
+# class ReadQuantity(argparse.Action):
 #    """Read quantity or a quantity list from the cmd line."""
 #
 #    def __init__(self, option_strings, dest, nargs=2, enforce_list=False,
@@ -262,7 +281,7 @@ def validate_paths(filenames: Union[str, List[str]],
 #        vals = vals * unit
 #        setattr(namespace, self.dest, vals)
 #
-#class ReadUnit(argparse.Action):
+# class ReadUnit(argparse.Action):
 #    """Read quantity or a quantity list from the cmd line."""
 #
 #    def __call__(self, parser, namespace, values, option_string=None):
@@ -277,7 +296,7 @@ def validate_paths(filenames: Union[str, List[str]],
 #        setattr(namespace, self.dest, vals)
 #
 ## Advanced processing actions
-#class PeakPosition(argparse.Action):
+# class PeakPosition(argparse.Action):
 #    """Load FITS file and get peak position as `SkyCoord`."""
 #
 #    def __init__(self, option_strings, dest, nargs='*', **kwargs):
@@ -303,7 +322,7 @@ def validate_paths(filenames: Union[str, List[str]],
 #
 #        setattr(namespace, self.dest, positions)
 #
-#class ReadSkyCoords(argparse.Action):
+# class ReadSkyCoords(argparse.Action):
 #    """Read one or more sky coordinates."""
 #
 #    def __init__(self, option_strings, dest, nargs=2, **kwargs):
@@ -336,34 +355,43 @@ def validate_paths(filenames: Union[str, List[str]],
 #
 #        setattr(namespace, self.dest, vals)
 
+
 # Path actions
 class NormalizePath(argparse.Action):
     """Normalizes a path or filename."""
 
     def __call__(self, parser, namespace, values, option_string=None):
+        """Validate and normalize input path(s)."""
         values = validate_paths(values)
         setattr(namespace, self.dest, values)
+
 
 class MakePath(argparse.Action):
     """Check and create directory if needed."""
 
     def __call__(self, parser, namespace, values, option_string=None):
+        """Validate and create input directories."""
         values = validate_paths(values, mkdir=True)
         setattr(namespace, self.dest, values)
+
 
 class CheckFile(argparse.Action):
     """Validates files and check if they exist."""
 
     def __call__(self, parser, namespace, values, option_string=None):
+        """Validate and check file exists."""
         values = validate_paths(values, check_is_file=True)
         setattr(namespace, self.dest, values)
+
 
 class CheckDir(argparse.Action):
     """Validates files and check if they exist."""
 
     def __call__(self, parser, namespace, values, option_string=None):
+        """Validate and check directory exists."""
         values = validate_paths(values, check_is_dir=True)
         setattr(namespace, self.dest, values)
+
 
 # Logger actions
 class StartLogger(argparse.Action):
@@ -379,8 +407,17 @@ class StartLogger(argparse.Action):
     Other values will create a normal logger.
     """
 
-    def __init__(self, option_strings, dest, nargs='?', metavar='LOGFILE',
-                 const=None, default=None, **kwargs):
+    def __init__(
+        self,
+        option_strings,
+        dest,
+        nargs='?',
+        metavar='LOGFILE',
+        const=None,
+        default=None,
+        **kwargs,
+    ):
+        """Store logger options."""
         # Cases from nargs
         if nargs not in ['?']:
             raise ValueError('nargs value not allowed')
@@ -393,10 +430,18 @@ class StartLogger(argparse.Action):
         const = None
         default = get_stdout_logger('__main__', verbose='v')
 
-        super().__init__(option_strings, dest, nargs=nargs, metavar=metavar,
-                         const=const, default=default, **kwargs)
+        super().__init__(
+            option_strings,
+            dest,
+            nargs=nargs,
+            metavar=metavar,
+            const=const,
+            default=default,
+            **kwargs,
+        )
 
     def __call__(self, parser, namespace, value, option_string=None):
+        """Update logger from input parameters."""
         if value is None:
             value = self._logfile
 
@@ -412,4 +457,3 @@ class StartLogger(argparse.Action):
 
         logger = update_logger(self.default, filename=value, verbose=verbose)
         setattr(namespace, self.dest, logger)
-

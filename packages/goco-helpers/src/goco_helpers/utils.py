@@ -1,23 +1,29 @@
 """Utilities for working with CASA."""
-#from typing import (Optional, Sequence, List, TypeVar, Callable, Mapping, Any,
-#                    Tuple, Dict)
-from typing import (Optional, Sequence, List, Callable, Dict)
-from inspect import signature
-from collections import OrderedDict
 
-#import astropy.units as u
-#import numpy.typling as npt
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Optional
+from collections import OrderedDict
+from collections.abc import Callable, Sequence
+from inspect import signature
+
 from casatasks import vishead
 
-from .common_types import SectionProxy
+if TYPE_CHECKING:
+    import pathlib
+    from configparser import SectionProxy
 
-def get_spws(vis: 'pathlib.Path') -> List:
+
+def get_spws(vis: pathlib.Path) -> list:
     """Retrieve the spws in a visibility ms."""
     return vishead(vis=str(vis), mode='get', hdkey='spw_name')[0]
 
-def get_spws_indices(vis: 'pathlib.Path',
-                     spws: Optional[Sequence[str]] = None,
-                     log: Callable = print) -> List:
+
+def get_spws_indices(
+    vis: pathlib.Path,
+    spws: Optional[Sequence[str]] = None,
+    log: Callable = print,
+) -> list:
     """Get the indices of the spws.
 
     This task search for duplicated spws (e.g. after measurement set
@@ -33,7 +39,9 @@ def get_spws_indices(vis: 'pathlib.Path',
     """
     # Spectral windows names
     # Extract name by BB_XX and subwin SW_YY
-    names = [aux.split('#')[2]+'_'+aux.split('#')[3] for aux in get_spws(vis)]
+    names = [
+        aux.split('#')[2] + '_' + aux.split('#')[3] for aux in get_spws(vis)
+    ]
     name_set = set(names)
 
     # Cases
@@ -46,7 +54,9 @@ def get_spws_indices(vis: 'pathlib.Path',
             else:
                 spwinfo[key] += f',{i}'
     else:
-        spwinfo = OrderedDict(zip(names, map(str, range(len(names)))))
+        spwinfo = OrderedDict(
+            zip(names, map(str, range(len(names))), strict=True)
+        )
 
     # Spectral windows indices
     if spws is not None:
@@ -56,38 +66,41 @@ def get_spws_indices(vis: 'pathlib.Path',
 
     return [spw for i, spw in enumerate(spwinfo.values()) if i in spw_ind]
 
-#def iter_data(data: Sequence['data_handler.DataHandler']):
+
+# def iter_data(data: Sequence['data_handler.DataHandler']):
 #    """Generator to iterate over data and their spws properties."""
 #    for ebdata in data:
 #        for spw, stem in ebdata.spw_stems.items():
 #            yield ebdata, spw, stem
 
-def get_func_params(func: Callable,
-                    config: SectionProxy,
-                    required_keys: Sequence[str] = (),
-                    ignore_keys: Sequence[str] = (),
-                    float_keys: Sequence[str] = (),
-                    int_keys: Sequence[str] = (),
-                    bool_keys: Sequence[str] = (),
-                    int_list_keys: Sequence[str] = (),
-                    float_list_keys: Sequence[str] = (),
-                    sep: str = ',',
-                    cfgvars: Optional[Dict] = None,
-                    ) -> Dict:
+
+def get_func_params(
+    func: Callable,
+    config: SectionProxy,
+    required_keys: Sequence[str] = (),
+    ignore_keys: Sequence[str] = (),
+    float_keys: Sequence[str] = (),
+    int_keys: Sequence[str] = (),
+    bool_keys: Sequence[str] = (),
+    int_list_keys: Sequence[str] = (),
+    float_list_keys: Sequence[str] = (),
+    sep: str = ',',
+    cfgvars: Optional[dict] = None,
+) -> dict:
     """Check the input parameters of a function and convert.
-    
+
     Args:
-      func: function to inspect.
-      config: configuration parser section proxy.
-      required_keys: optional; required keys.
-      ignore_keys: optional; keys to ignore.
-      float_keys: optional; keys required as float type.
-      int_keys: optional; keys required as int type.
-      bool_keys: optional; keys required as bool type.
-      int_list_keys: optional; keys required as list of integers.
-      float_list_keys: optional; keys required as list of floats.
-      sep: optional; separator for the values in list keys.
-      cfgvars: optional; values replacing those in config.
+      func: Function to inspect.
+      config: Configuration parser section proxy.
+      required_keys: Optional. Required keys.
+      ignore_keys: Optional. Keys to ignore.
+      float_keys: Optional. Keys required as float type.
+      int_keys: Optional. Keys required as int type.
+      bool_keys: Optional. Keys required as bool type.
+      int_list_keys: Optional. Keys required as list of integers.
+      float_list_keys: Optional. Keys required as list of floats.
+      sep: Optional. Separator for the values in list keys.
+      cfgvars: Optional. Values replacing those in config.
     """
     # Default values
     if cfgvars is None:
@@ -99,11 +112,11 @@ def get_func_params(func: Callable,
             raise KeyError(f'Missing {opt} in configuration')
 
     # Filter paramters
-    pars = {}
+    pars: dict[str, Any] = {}
     for key in signature(func).parameters:
         if (key not in config and key not in cfgvars) or key in ignore_keys:
             continue
-        #Check for type:
+        # Check for type:
         if key in float_keys:
             pars[key] = config.getfloat(key, vars=cfgvars)
         elif key in int_keys:
@@ -112,7 +125,10 @@ def get_func_params(func: Callable,
             pars[key] = config.getboolean(key, vars=cfgvars)
         else:
             val = config.get(key, vars=cfgvars)
-            if key in int_list_keys:
+            if val is None:
+                # This should never happen but is needed for mypy
+                pars[key] = None
+            elif key in int_list_keys:
                 pars[key] = list(map(int, val.split(sep)))
             elif key in float_list_keys:
                 pars[key] = list(map(float, val.split(sep)))
@@ -120,4 +136,3 @@ def get_func_params(func: Callable,
                 pars[key] = val
 
     return pars
-

@@ -8,14 +8,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import astropy.units as u
-import goco_helpers.argparse_actions as actions
-import goco_helpers.argparse_parents as parents
 import numpy as np
 from astropy.table import QTable
-from goco_helpers.clean_tasks import image_sn
 
+import goco_helpers.argparse_actions as actions
+import goco_helpers.argparse_parents as parents
 from go_continuum.data_handler import SelfcalDataManager
 from go_continuum.environment import Environ
+from goco_helpers.clean_tasks import image_sn
 
 
 def _selfcal_pipe(args: 'argparse.Namespace') -> None:

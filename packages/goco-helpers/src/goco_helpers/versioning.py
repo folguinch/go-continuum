@@ -1,6 +1,7 @@
+import subprocess
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-import subprocess
+
 
 def get_full_version(package_name: str, anchor_file: str) -> str:
     """Return PEP 440 version with Git hash if running from a Git checkout.
@@ -20,14 +21,14 @@ def get_full_version(package_name: str, anchor_file: str) -> str:
     try:
         base_version = version(package_name)
     except PackageNotFoundError:
-        base_version = "0.0.0"
+        base_version = '0.0.0'
 
     repo_dir = Path(anchor_file).resolve().parent
 
     try:
-        # Check if HEAD exactly matches the current release tag (e.g., v2.1.0)
+        # Check if HEAD exactly matches the current release tag
         exact_tag = subprocess.run(
-            ["git", "describe", "--tags", "--exact-match"],
+            ['git', 'describe', '--tags', '--exact-match'],
             cwd=repo_dir,
             capture_output=True,
             text=True,
@@ -35,7 +36,7 @@ def get_full_version(package_name: str, anchor_file: str) -> str:
         )
         is_dirty = bool(
             subprocess.run(
-                ["git", "status", "--porcelain"],
+                ['git', 'status', '--porcelain'],
                 cwd=repo_dir,
                 capture_output=True,
                 text=True,
@@ -43,21 +44,21 @@ def get_full_version(package_name: str, anchor_file: str) -> str:
             ).stdout.strip()
         )
 
-        # If on an exact release tag with no uncommitted changes, return clean version
+        # Exact release tag with no uncommitted changes
         if exact_tag.returncode == 0 and not is_dirty:
             return base_version
 
         commit_hash = subprocess.run(
-            ["git", "rev-parse", "--short=7", "HEAD"],
+            ['git', 'rev-parse', '--short=7', 'HEAD'],
             cwd=repo_dir,
             capture_output=True,
             text=True,
             check=True,
         ).stdout.strip()
 
-        suffix = f"+g{commit_hash}.dirty" if is_dirty else f"+g{commit_hash}"
-        return f"{base_version}{suffix}"
+        suffix = f'+g{commit_hash}.dirty' if is_dirty else f'+g{commit_hash}'
+        return f'{base_version}{suffix}'
 
     except (subprocess.SubprocessError, FileNotFoundError, OSError):
-        # Not inside a git repo (e.g., installed from wheel/Zenodo tarball) or git not installed
+        # Not inside a git repo or git not installed
         return base_version

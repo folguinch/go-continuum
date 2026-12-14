@@ -15,6 +15,7 @@ import casatasks as tasks
 
 # from casaplotms import plotms
 from casatasks import applycal, gaincal, initweights, rmtables
+
 from goco_helpers.clean_tasks import (
     auto_masking,
     get_tclean_params,
@@ -40,6 +41,9 @@ if TYPE_CHECKING:
     import configparser
     import logging
 
+    import numpy as np
+    import numpy.typing as npt
+
     from .environment import Environ
 
 CLEAN_DEFAULTS = {
@@ -63,7 +67,7 @@ class DataHandler:
     """Measurement set directory."""
     eb: Optional[int] = None
     """Execution block number of the uvdata."""
-    spws: tuple[int] | None = None
+    spws: list[int] | None = None
     """Spectral window indices."""
     # spw_stems: Dict[str, str] = field(default_factory=dict, init=False)
     # """Dictionary relating spw with file stems."""
@@ -107,6 +111,8 @@ class DataHandler:
         # Iterate over spws
         flags_spw = []
         for spw, flags in zip(self.spws, flags_list, strict=True):
+            if self.uvdata is None:
+                raise ValueError('UV data has not been defined')
             aux = flag_freqs_to_channels(
                 spw, flags, self.uvdata, invert=invert, extend_to_border=True
             )
@@ -133,7 +139,7 @@ class DataManager:
     """Configuration parser."""
     input_config: InitVar[configparser.ConfigParser | None] = None
     """Input configuration parser."""
-    concat_spws: Optional[list[Sequence[int]]] = None
+    concat_spws: Optional[list[npt.NDArray[np.int_]]] = None
     """The spw names of concat data."""
     flags: Optional[list[list[tuple]]] = None
     """Flagged frequency ranges for continuum."""
@@ -226,6 +232,8 @@ class DataManager:
         # if len(self.data) == 1:
         #    self.concat_spws = [[i] for i in self.data[0].spws]
         # else:
+        if self.concat_uvdata is None:
+            raise ValueError('Concatenated UV data not defined')
         self.concat_spws = spws_for_names(self.concat_uvdata)
         self.log.info('Concat spws: %s', self.concat_spws)
 

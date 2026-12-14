@@ -19,6 +19,7 @@ repos:
         exclude: |
           (?x)^(
               packages/go-continuum/src/go_continuum/moved_helpers/.*|
-              packages/go-continuum/src/go_continuum/old/.*
+              packages/go-continuum/src/go_continuum/old/.*|
+              packages/goco-helpers/src/goco_helpers/run_tclean_parallel.py
           )
         #pass_filenames: false

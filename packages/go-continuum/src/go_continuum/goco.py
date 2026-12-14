@@ -16,7 +16,6 @@ from pathlib import Path
 
 import goco_helpers.argparse_actions as actions
 import goco_helpers.argparse_parents as parents
-
 from go_continuum import __version__
 from go_continuum.data_handler import DataManager
 from go_continuum.environment import GoCoEnviron

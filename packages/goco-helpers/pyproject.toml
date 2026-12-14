@@ -19,6 +19,7 @@ spectral-cube = "^0.6.5"
 [tool.poetry.scripts]
 config_generator = "goco_helpers.config_generator:config_gen"
 merge_configs = "goco_helpers.merge_configs:merge_configs"
+quick_continuum = "goco_helpers.continuum:quick_continuum"
 
 [build-system]
 requires = ["poetry-core"]

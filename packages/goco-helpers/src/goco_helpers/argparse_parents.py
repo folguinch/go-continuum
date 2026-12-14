@@ -1,17 +1,18 @@
 """Argparse parent parsers commonly used."""
-from typing import Optional
-#from typing import Callable, Optional, Union
+
+from typing import TYPE_CHECKING, Optional, Union
 import argparse
-import pathlib
 
 from casatasks import casalog
 
-#from .functions import positions_to_pixels
-from .argparse_actions import StartLogger#, ReadQuantity, MakePath
+from .argparse_actions import StartLogger
 
-#def source_position(
+if TYPE_CHECKING:
+    from pathlib import Path
+
+# def source_position(
 #    required: bool = False,
-#) -> argparse.ArgumentParser:
+# ) -> argparse.ArgumentParser:
 #    """Parent for reading a source position.
 #
 #    The function creates 2 defaults:
@@ -36,26 +37,36 @@ from .argparse_actions import StartLogger#, ReadQuantity, MakePath
 #
 #    return parser
 
-def logger(filename: Optional['pathlib.Path'] = None,
-           use_casa: bool = False) -> argparse.ArgumentParser:
+
+def logger(
+    filename: Optional[Union[Path | str]] = None, use_casa: bool = False
+) -> argparse.ArgumentParser:
     """Parent parser to initiate a logging system.
 
     Args:
-      filename: optional; default filename for logging.
+      filename: Optional. Default filename for logging.
+      use_casa: Optional. Use CASA logging.
     """
     parser = argparse.ArgumentParser(add_help=False)
     if use_casa:
-        parser.add_argument('--logfile', default=None, nargs=1, type=str,
-                            help='Log file name')
+        parser.add_argument(
+            '--logfile', default=None, nargs=1, type=str, help='Log file name'
+        )
         parser.set_defaults(log=casalog)
     else:
-        parser.add_argument('-v', '--vv', '--vvv', default=filename,
-                            action=StartLogger,
-                            help='Logging setup')
+        parser.add_argument(
+            '-v',
+            '--vv',
+            '--vvv',
+            default=filename,
+            action=StartLogger,
+            help='Logging setup',
+        )
 
     return parser
 
-#def spectrum_parent() -> argparse.ArgumentParser:
+
+# def spectrum_parent() -> argparse.ArgumentParser:
 #    """Parameters for computing an averaged spectrum."""
 #    parser = argparse.ArgumentParser(add_help=False)
 #    parser.add_argument('--beam_avg', action='store_true',
@@ -70,7 +81,7 @@ def logger(filename: Optional['pathlib.Path'] = None,
 #
 #    return parser
 #
-#def verify_files(*args, **kwargs) -> argparse.ArgumentParser:
+# def verify_files(*args, **kwargs) -> argparse.ArgumentParser:
 #    """Create a parser with the input strings that verify for file
 #    existance.
 #
@@ -89,7 +100,7 @@ def logger(filename: Optional['pathlib.Path'] = None,
 #
 #    return parser
 #
-#def paths(**kwargs) -> argparse.ArgumentParser:
+# def paths(**kwargs) -> argparse.ArgumentParser:
 #    """Create a parser with the input strings that create paths.
 #
 #    Args:
