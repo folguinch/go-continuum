@@ -1,10 +1,10 @@
 [project]
-name = "go-continuum"
+name = "GoContinuum"
 requires-python = ">=3.11"
 dynamic = [ "version" ]
 
 [tool.poetry]
-name = "go-continuum"
+name = "GoContinuum"
 version = "4.0.0"
 description = "Continuum subtraction pipeline for ALMA data"
 authors = ["Fernando Olguin <f.olguin.ch@gmail.com>"]
