@@ -1,0 +1,36 @@
+{% extends "default/index.html.jinja2" %}
+
+{% block nav %}
+    {% if logo %}
+        {% if logo_link %}<a href="{{ logo_link }}">{% endif %}
+        <img src="{{ logo }}" class="logo" alt="project logo"/>
+        {% if logo_link %}</a>{% endif %}
+    {% endif %}
+    {% if search and all_modules|length > 1 %}
+        <input type="search" placeholder="Search..." role="searchbox" aria-label="search" pattern=".+" required>
+    {% endif %}
+
+    <h2>Available Packages</h2>
+    <ul>
+        {% for module in all_modules if "." not in module %}
+            <li><a href="{{ module }}.html">{{ module }}</a></li>
+        {% endfor %}
+    </ul>
+
+    <footer>
+        <a class="attribution" href="https://pdoc.dev" target="_blank">
+            built with <img alt="pdoc logo" src="data:image/svg+xml,{%- filter urlencode %}{% include 'resources/pdoc-logo.svg' %}{% endfilter %}"/>
+        </a>
+    </footer>
+{% endblock %}
+
+{% block content %}
+    <main class="pdoc">
+        {% filter to_html %}
+            {% include "README.md" %}
+        {% endfilter %}
+    </main>
+    {% if search and all_modules|length > 1 %}
+        {% include "search.html.jinja2" %}
+    {% endif %}
+{% endblock %}
