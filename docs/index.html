@@ -33,7 +33,7 @@
 </div>
     </nav>
     <main class="pdoc">
-<h1 id="gocontinuum">GoContinuum</h1>
+<h1 id="gocontinuum-continuum-finding-tool">GoContinuum: continuum finding tool</h1>
 
 <p><a href="https://zenodo.org/badge/latestdoi/177511811"><img src="https://zenodo.org/badge/177511811.svg" alt="DOI" /></a>
 <a href="https://folguinch.github.io/go-continuum/"><img src="https://img.shields.io/badge/docs-passing-blue?logo=readthedocs&logoColor=white" alt="Docs" /></a>
@@ -43,79 +43,24 @@
 <a href="https://github.com/folguinch/go-continuum"><img src="https://img.shields.io/badge/linting-Ruff-yellowgreen?logo=ruff&logoColor=white" alt="linting: Ruff" /></a>
 <a href="https://arxiv.org/abs/2101.08284"><img src="https://img.shields.io/badge/arXiv-2101.08284-B31B1B?logo=arxiv&logoColor=white" alt="arXiv" /></a></p>
 
-<p>This program uses an asymmetric sigma clip algorithm to find line-free channels
-in the spectrum of the maximum of a data cube. It then uses these channels to
-produce a continuum subtracted ms and quality assurance continuum images.</p>
+<p><code>GoContinuum</code> is a pipeline/code that uses the sigma clip algorithm to find line-free channels in a represenative spectrum extracted from a data cube.
+The code consists of 2 Python packages: <code>go-continuum</code> and <code>goco-helpers</code>.
+The former processes the data and run the major steps, while the latter consists of more general tools that can be used in other projectswithout installing <code>go-continuum</code>.
+The code within <code>go-continuum</code> is split in several steps that can be switched off if necessary.
+The main relevant step is <code>afoli</code> that runs the asymmetric sigma clipping to find line-free channels.
+The order of the steps are:</p>
 
-<h2 id="installation">Installation</h2>
+<ol>
+<li><code>dirty</code>: Compute a dirty cube to extract the representative spectrum.</li>
+<li><code>afoli</code>: Extract representative spectrum and identify line-free channels.</li>
+<li><code>continuum</code>: Compute the continuum visibilities from the line-free channels.</li>
+<li><code>pbclean</code>: Clean using a PB mask.</li>
+<li><code>clean_cont</code>: Clean continuum using auto-masking.</li>
+<li><code>contisub</code>: Compute continuum subtracted visibilities.</li>
+<li><code>cubes</code>: Clean continuum subtracted visibilities per SPW.</li>
+</ol>
 
-<p>Using <code>pip</code>:</p>
-
-<div class="pdoc-code codehilite">
-<pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>git+https://github.com/folguinch/goco-helpers
-pip<span class="w"> </span>install<span class="w"> </span>git+https://github.com/folguinch/go-continuum
-</code></pre>
-</div>
-
-<h3 id="dependencies">Dependencies</h3>
-
-<p>Dependencies are installed by the steps above. These include the following
-python packages:</p>
-
-<ul>
-<li><code>numpy</code></li>
-<li><code>scipy</code></li>
-<li><code>matplotlib</code></li>
-<li><code>astropy</code></li>
-<li><code>casadata</code></li>
-<li><code>casatasks</code></li>
-</ul>
-
-<p>For parallel cleaning, a standalone version of <a href="https://casa.nrao.edu/"><code>CASA</code></a>
-is needed, and the following path needs to be defined:</p>
-
-<div class="pdoc-code codehilite">
-<pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">MPICASA</span><span class="o">=</span><span class="s2">"/path/to/bin/mpicasa -n {0} /path/to/casa/bin/casa"</span>
-</code></pre>
-</div>
-
-<h3 id="developer-installation">Developer installation</h3>
-
-<p>First install <a href="https://github.com/folguinch/goco-helpers"><code>goco-helpers</code></a>,
-which provides helper function and scripts. Then install <code>go-continuum</code>
-following the preferred method through
-<a href="https://python-poetry.org/"><code>poetry</code></a>:</p>
-
-<div class="pdoc-code codehilite">
-<pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>git@github.com:folguinch/go-continuum.git
-<span class="nb">cd</span><span class="w"> </span>go-continuum
-poetry<span class="w"> </span>install
-</code></pre>
-</div>
-
-<p>It can also be installed through <code>pip</code>:</p>
-
-<div class="pdoc-code codehilite">
-<pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>git@github.com:folguinch/go-continuum.git
-<span class="nb">cd</span><span class="w"> </span>go-continuum
-pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
-</code></pre>
-</div>
-
-<h2 id="usage">Usage</h2>
-
-<p>The current version can be run as:</p>
-
-<div class="pdoc-code codehilite">
-<pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>go_continuum.goco<span class="w"> </span>config_file.cfg
-</code></pre>
-</div>
-
-<p>Unlike previous versions, the directory structure of the outputs is generated
-by <code>goco</code>, while the input structure is determined by the user and passed
-along through the configuration file.</p>
-
-<h3 id="generating-a-config-file">Generating a <code>config</code> file</h3>
+<h2 id="generating-a-config-file">Generating a <code>config</code> file</h2>
 
 <p>The configuration file tells the program where the data is located and allows
 us to customize the different steps in the program. An example with the
@@ -204,6 +149,77 @@ continuum.</li>
 <li><input type="checkbox" class="task-list-item-checkbox" checked disabled> If more than 1 EB, concatenate the visibilities.</li>
 <li><input type="checkbox" class="task-list-item-checkbox" disabled> Clean the contsub data.</li>
 </ul>
+
+<p>It then uses these channels to
+produce a continuum subtracted ms and quality assurance continuum images.</p>
+
+<h2 id="installation">Installation</h2>
+
+<p>Using <code>pip</code>:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>git+https://github.com/folguinch/goco-helpers
+pip<span class="w"> </span>install<span class="w"> </span>git+https://github.com/folguinch/go-continuum
+</code></pre>
+</div>
+
+<h3 id="dependencies">Dependencies</h3>
+
+<p>Dependencies are installed by the steps above. These include the following
+python packages:</p>
+
+<ul>
+<li><code>numpy</code></li>
+<li><code>scipy</code></li>
+<li><code>matplotlib</code></li>
+<li><code>astropy</code></li>
+<li><code>casadata</code></li>
+<li><code>casatasks</code></li>
+</ul>
+
+<p>For parallel cleaning, a standalone version of <a href="https://casa.nrao.edu/"><code>CASA</code></a>
+is needed, and the following path needs to be defined:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">MPICASA</span><span class="o">=</span><span class="s2">"/path/to/bin/mpicasa -n {0} /path/to/casa/bin/casa"</span>
+</code></pre>
+</div>
+
+<h3 id="developer-installation">Developer installation</h3>
+
+<p>First install <a href="https://github.com/folguinch/goco-helpers"><code>goco-helpers</code></a>,
+which provides helper function and scripts. Then install <code>go-continuum</code>
+following the preferred method through
+<a href="https://python-poetry.org/"><code>poetry</code></a>:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>git@github.com:folguinch/go-continuum.git
+<span class="nb">cd</span><span class="w"> </span>go-continuum
+poetry<span class="w"> </span>install
+</code></pre>
+</div>
+
+<p>It can also be installed through <code>pip</code>:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>git@github.com:folguinch/go-continuum.git
+<span class="nb">cd</span><span class="w"> </span>go-continuum
+pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
+</code></pre>
+</div>
+
+<h2 id="usage">Usage</h2>
+
+<p>The current version can be run as:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>go_continuum.goco<span class="w"> </span>config_file.cfg
+</code></pre>
+</div>
+
+<p>Unlike previous versions, the directory structure of the outputs is generated
+by <code>goco</code>, while the input structure is determined by the user and passed
+along through the configuration file.</p>
     </main>
 <script>
     function escapeHTML(html) {
