@@ -1,68 +1,29 @@
-# GoContinuum
+# GoContinuum: continuum finding tool
 
 [![DOI](https://zenodo.org/badge/177511811.svg)](https://zenodo.org/badge/latestdoi/177511811)
-[![linting: pylint](https://img.shields.io/badge/linting-pylint-yellowgreen)](https://github.com/pylint-dev/pylint)
+[![Docs](https://img.shields.io/badge/docs-passing-blue?logo=readthedocs&logoColor=white)](https://folguinch.github.io/go-continuum/)
+[![CI](https://github.com/folguinch/go-continuum/actions/workflows/ci.yml/badge.svg)](https://github.com/folguinch/go-continuum/actions/workflows/ci.yml)
+[![GitHub release](https://img.shields.io/github/v/release/folguinch/go-continuum?logo=github&color=blue)](https://github.com/folguinch/go-continuum/releases)
+[![Python Version](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Ffolguinch%2Fgo-continuum%2Fmaster%2Fpyproject.toml&logo=python&logoColor=white&color=3776AB)](https://www.python.org/)
+[![linting: Ruff](https://img.shields.io/badge/linting-Ruff-yellowgreen?logo=ruff&logoColor=white)](https://github.com/folguinch/go-continuum)
+[![arXiv](https://img.shields.io/badge/arXiv-2101.08284-B31B1B?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2101.08284)
 
-This program uses an asymmetric sigma clip algorithm to find line-free channels
-in the spectrum of the maximum of a data cube. It then uses these channels to
-produce a continuum subtracted ms and quality assurance continuum images.
+`GoContinuum` is a pipeline/code that uses the sigma clip algorithm to find line-free channels in a represenative spectrum extracted from a data cube.
+The code consists of 2 Python packages: `go-continuum` and `goco-helpers`.
+The former processes the data and run the major steps, while the latter consists of more general tools that can be used in other projectswithout installing `go-continuum`.
+The code within `go-continuum` is split in several steps that can be switched off if necessary.
+The main relevant step is `afoli` that runs the asymmetric sigma clipping to find line-free channels.
+The order of the steps are:
 
-## Installation
+1. `dirty`: Compute a dirty cube to extract the representative spectrum.
+2. `afoli`: Extract representative spectrum and identify line-free channels.
+3. `continuum`: Compute the continuum visibilities from the line-free channels.
+4. `pbclean`: Clean using a PB mask.
+5. `clean_cont`: Clean continuum using auto-masking.
+6. `contisub`: Compute continuum subtracted visibilities.
+7. `cubes`: Clean continuum subtracted visibilities per SPW.
 
-Using `pip`:
-```bash
-pip install git+https://github.com/folguinch/goco-helpers
-pip install git+https://github.com/folguinch/go-continuum
-```
-
-### Dependencies
-
-Dependencies are installed by the steps above. These include the following
-python packages:
-* `numpy`
-* `scipy`
-* `matplotlib`
-* `astropy`
-* `casadata`
-* `casatasks`
-
-For parallel cleaning, a standalone version of [`CASA`](https://casa.nrao.edu/)
-is needed, and the following path needs to be defined:
-```bash
-export MPICASA="/path/to/bin/mpicasa -n {0} /path/to/casa/bin/casa"
-```
-
-### Developer installation
-
-First install [`goco-helpers`](https://github.com/folguinch/goco-helpers),
-which provides helper function and scripts. Then install `go-continuum`
-following the preferred method through
-[`poetry`](https://python-poetry.org/):
-```bash
-git clone git@github.com:folguinch/go-continuum.git
-cd go-continuum
-poetry install
-```
-
-It can also be installed through `pip`:
-```bash
-git clone git@github.com:folguinch/go-continuum.git
-cd go-continuum
-pip install -e .
-```
-
-## Usage
-
-The current version can be run as:
-```bash
-python -m go_continuum.goco config_file.cfg
-```
-
-Unlike previous versions, the directory structure of the outputs is generated
-by `goco`, while the input structure is determined by the user and passed
-along through the configuration file.
-
-### Generating a `config` file
+## Generating a `config` file
 
 The configuration file tells the program where the data is located and allows
 us to customize the different steps in the program. An example with the
@@ -79,6 +40,7 @@ python -m goco_helpers.config_generator template.cfg uvdata1.ms uvdata2.ms ...
 The script will generate configuration files per science targets in the provided
 measurement sets, identifying the name name of the sources and other parameters
 (e.g. a guess of the cell/pixel and optimal image sizes).
+
 
 ## Algorithm implementation
 
@@ -135,4 +97,62 @@ For lines then:
 - [x] Apply calibration table if needed.
 - [x] If more than 1 EB, concatenate the visibilities.
 - [ ] Clean the contsub data.
+
+It then uses these channels to
+produce a continuum subtracted ms and quality assurance continuum images.
+
+## Installation
+
+Using `pip`:
+```bash
+pip install git+https://github.com/folguinch/goco-helpers
+pip install git+https://github.com/folguinch/go-continuum
+```
+
+### Dependencies
+
+Dependencies are installed by the steps above. These include the following
+python packages:
+* `numpy`
+* `scipy`
+* `matplotlib`
+* `astropy`
+* `casadata`
+* `casatasks`
+
+For parallel cleaning, a standalone version of [`CASA`](https://casa.nrao.edu/)
+is needed, and the following path needs to be defined:
+```bash
+export MPICASA="/path/to/bin/mpicasa -n {0} /path/to/casa/bin/casa"
+```
+
+### Developer installation
+
+First install [`goco-helpers`](https://github.com/folguinch/goco-helpers),
+which provides helper function and scripts. Then install `go-continuum`
+following the preferred method through
+[`poetry`](https://python-poetry.org/):
+```bash
+git clone git@github.com:folguinch/go-continuum.git
+cd go-continuum
+poetry install
+```
+
+It can also be installed through `pip`:
+```bash
+git clone git@github.com:folguinch/go-continuum.git
+cd go-continuum
+pip install -e .
+```
+
+## Usage
+
+The current version can be run as:
+```bash
+python -m go_continuum.goco config_file.cfg
+```
+
+Unlike previous versions, the directory structure of the outputs is generated
+by `goco`, while the input structure is determined by the user and passed
+along through the configuration file.
 
