@@ -8,12 +8,13 @@
 [![linting: Ruff](https://img.shields.io/badge/linting-Ruff-yellowgreen?logo=ruff&logoColor=white)](https://github.com/folguinch/go-continuum)
 [![arXiv](https://img.shields.io/badge/arXiv-2101.08284-B31B1B?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2101.08284)
 
-`GoContinuum` is a pipeline/code that uses the sigma clip algorithm to find line-free channels in a represenative spectrum extracted from a data cube.
+`GoContinuum` is a tool that uses the sigma clip algorithm to find line-free channels in a represenative spectrum extracted from a data cube, in addition to process the calibrated data.
 The code consists of 2 Python packages: `go-continuum` and `goco-helpers`.
-The former processes the data and run the major steps, while the latter consists of more general tools that can be used in other projectswithout installing `go-continuum`.
+The former processes the data and run the major steps, while the latter consists of more general tools that can be used in other projects without installing `go-continuum`.
 The code within `go-continuum` is split in several steps that can be switched off if necessary.
 The main relevant step is `afoli` that runs the asymmetric sigma clipping to find line-free channels.
-The order of the steps are:
+
+The order of the steps run by `go-continuum` are:
 
 1. `dirty`: Compute a dirty cube to extract the representative spectrum.
 2. `afoli`: Extract representative spectrum and identify line-free channels.
@@ -23,136 +24,77 @@ The order of the steps are:
 6. `contisub`: Compute continuum subtracted visibilities.
 7. `cubes`: Clean continuum subtracted visibilities per SPW.
 
-## Generating a `config` file
+The `go-continuum` data processing tool requires a configuration file to control each step.
 
-The configuration file tells the program where the data is located and allows
-us to customize the different steps in the program. An example with the
-available sections and options can be found in
-[`goco-helpers`](https://github.com/folguinch/goco-helpers). They also
-provide a script to generate a configuration file from the available data.
-Fist copy one of the examples in `goco-helpers`, and modify it to generate a 
-template (see the 
-[documentation of `goco-helpers`](https://folguinch.github.io/goco-helpers/goco-helpers/goco_helpers.html)).
-Then generate the configuration file:
+## Latest release installation
+
+### Install `go-continuum` (includes `goco-helpers`)
+
+Because `go-continuum` depends on `goco-helpers`, install `goco-helpers` first followed by `go-continuum`.
+For the latest stable version:
+
 ```bash
-python -m goco_helpers.config_generator template.cfg uvdata1.ms uvdata2.ms ...
-```
-The script will generate configuration files per science targets in the provided
-measurement sets, identifying the name name of the sources and other parameters
-(e.g. a guess of the cell/pixel and optimal image sizes).
-
-
-## Algorithm implementation
-
-At this point self-calibration has not been implemented within the code. We
-recommend applying self-calibration tables before running `goco`.
-
-After setting-up the environment, `goco` will compute dirty cubes per SPW to
-find a representative spectrum. Dirty images can be cropped to in order to
-save memory. Previously calculated dirty cubes can be 
-provided in the configuration file under the `dirty` section with options
-per SPW `image_name_spwX` where `X` is the SPW number.
-
-To find a representative spectrum and obtain line-free channels:
-- [x] Search for the maximum value in each SPW (neglecting the 10 channels at 
-the edges)
-- [x] Combine maximum values, reject the farthest point from the others and
-take the average among the other values to define the *representative source*.
-- [x] Extract the spectra at the *representative source*.
-- [x] Find the continuum channels from the spectrum of the
-*representative source* (see [`AFOLI`]() documentation for default values):
-    1. Generates a masked spectrum with a mask containing: the edges of the
-    spectrum (`extremes` parameter), requested flagged channels (`flagchans`),
-    and invalid values (`invalid_values`).
-    2. Runs sigma-clip in the spectrum to filter out line emission/absorption
-    (`sigma`, `censtat` and `niter` parameters).
-    3. It dilates the mask by requested amount (`dilate`).
-    4. Removes masked section below a minimum width (`min_width`).
-    5. Masks small gaps between masked sections (`min_gap`).
-    6. Saves statistics to a table if requested.
-    7. Retrieve the masking levels by changing the number of iterations for
-    sigma-clipping
-    8. Finds and saves the masked channel ranges in CASA format.
-    9. Plots the spectrum and step statistics.
-    10. If requested, it writes channel range files for different levels
-    factors of the real continuum from sigma-clip.
-
-For continuum then:
-- [x] Split the visibilities and average channels:
-    1. Split using the channels in the mask (files with `cont_avg`).
-    2. Split without any masking (files with `cont_all`).
-- [x] If more than 1 EB, concatenate the visibilities.
-- [x] Make quality control images using automatic PB cleaning for both
-  visibility sets above.
-- [x] Clean using auto-masking.
-
-Cleaning steps use the `tclean` parameter `nsigma` to find the stopping
-threshold (`nsigma` option in `continuum` section). The `auto-masking`
-parameters are determined from the recommended values based on the 75%
-baseline set by the `b75` option.
-
-For lines then:
-- [x] Run `uvcontsub` (in CASA) for each EB using the mask to subtract the 
-    continuum.
-- [x] Apply calibration table if needed.
-- [x] If more than 1 EB, concatenate the visibilities.
-- [ ] Clean the contsub data.
-
-It then uses these channels to
-produce a continuum subtracted ms and quality assurance continuum images.
-
-## Installation
-
-Using `pip`:
-```bash
-pip install git+https://github.com/folguinch/goco-helpers
-pip install git+https://github.com/folguinch/go-continuum
+pip install \
+  "git+https://github.com/folguinch/go-continuum.git@vX.Y.Z#subdirectory=packages/goco-helpers" \
+  "git+https://github.com/folguinch/go-continuum.git@vX.Y.Z#subdirectory=packages/go-continuum"
 ```
 
-### Dependencies
+*(For package-specific usage examples, see [`packages/go-continuum/README.md`](packages/go-continuum/README.md) and [`packages/goco-helpers/README.md`](packages/goco-helpers/README.md).)*
 
-Dependencies are installed by the steps above. These include the following
-python packages:
-* `numpy`
-* `scipy`
-* `matplotlib`
-* `astropy`
-* `casadata`
-* `casatasks`
+### Install `goco-helpers` Only
 
-For parallel cleaning, a standalone version of [`CASA`](https://casa.nrao.edu/)
-is needed, and the following path needs to be defined:
+If you only need `goco-helpers` importable utilities or command-line scripts:
+
 ```bash
-export MPICASA="/path/to/bin/mpicasa -n {0} /path/to/casa/bin/casa"
+pip install "git+https://github.com/folguinch/go-continuum.git#subdirectory=packages/goco-helpers"
 ```
 
-### Developer installation
+---
 
-First install [`goco-helpers`](https://github.com/folguinch/goco-helpers),
-which provides helper function and scripts. Then install `go-continuum`
-following the preferred method through
-[`poetry`](https://python-poetry.org/):
+## Developer Setup
+
+This repository is managed as a single **Poetry** workspace with shared linting, type checking, and documentation builds.
+
+### 1. Clone and Install Workspace
 ```bash
-git clone git@github.com:folguinch/go-continuum.git
+git clone https://github.com/folguinch/go-continuum.git
 cd go-continuum
 poetry install
+poetry run pre-commit install
 ```
 
-It can also be installed through `pip`:
+### 2. Code Quality & Documentation Commands
+
+Run all checks from the repository root:
+
 ```bash
-git clone git@github.com:folguinch/go-continuum.git
-cd go-continuum
-pip install -e .
+# Lint and format code (Ruff)
+poetry run ruff check packages/
+poetry run ruff format packages/
+
+# Static type checking (Mypy)
+poetry run mypy packages/go-continuum/src packages/goco-helpers/src
+
+# Build unified API documentation (pdoc)
+poetry run -t . pdoc go-continuum goco-helpers -d google -o docs/
 ```
 
-## Usage
+### 3. Managing Dependencies & Releases
+* **Add a runtime dependency:**
+  ```bash
+  poetry -C packages/go-continuum add <package> --lock
+  poetry update
+  ```
+  *(Shared dependencies between `go-continuum` and `goco-helpers` are automatically synced from on commit via `scripts/check_dep_sync.py`.)*
+* **Bump version & tag release (updates both packages + `CITATION.cff`):**
+  ```bash
+  poetry run bump-my-version bump minor  # or patch / major
+  git push origin main --tags
+  ```
 
-The current version can be run as:
-```bash
-python -m go_continuum.goco config_file.cfg
-```
+---
 
-Unlike previous versions, the directory structure of the outputs is generated
-by `goco`, while the input structure is determined by the user and passed
-along through the configuration file.
+## Citation
+
+If you use this software in your research, please cite it using the metadata in [`CITATION.cff`](CITATION.cff) or the Zenodo DOI badge above.
 
