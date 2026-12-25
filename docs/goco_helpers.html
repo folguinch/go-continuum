@@ -30,10 +30,10 @@
 
             <h2>Contents</h2>
             <ul>
-  <li><a href="#helpers-for-go-continuum">Helpers for go-continuum</a>
+  <li><a href="#goco-helpers-helpers-for-go-continuum-and-beyond">goco-helpers: Helpers for go-continuum and beyond</a>
   <ul>
     <li><a href="#installation">Installation</a></li>
-    <li><a href="#generating-configuration-files">Generating configuration files</a></li>
+    <li><a href="#scripts-for-go-continuum-inputs">Scripts for <code>go-continuum</code> inputs</a></li>
   </ul></li>
 </ul>
 
@@ -71,41 +71,34 @@
                     <h1 class="modulename">
 goco_helpers    </h1>
 
-                        <div class="docstring"><h1 id="helpers-for-go-continuum">Helpers for go-continuum</h1>
+                        <div class="docstring"><h1 id="goco-helpers-helpers-for-go-continuum-and-beyond">goco-helpers: Helpers for go-continuum and beyond</h1>
 
-<p>A set of tools for <a href="https://github.com/folguinch/go-continuum"><code>go-continuum</code></a>
+<p>A set of tools for <a href="https://github.com/folguinch/GoContinuum/packages/go-continuum"><code>go-continuum</code></a>
 but that can be useful in other projects.</p>
+
+<ul>
+<li><strong>Full Documentation:</strong> [<a href="https://folguinch.github.io/GoContinuum/goco-helpers.html]">https://folguinch.github.io/GoContinuum/goco-helpers.html]</a></li>
+</ul>
 
 <h2 id="installation">Installation</h2>
 
-<p>Using <code>pip</code>:</p>
+<h3 id="using-pip">Using <code>pip</code></h3>
 
 <div class="pdoc-code codehilite">
-<pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>git+https://github.com/folguinch/goco-helpers
+<pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"git+https://github.com/folguinch/GoContinuum.git#subdirectory=packages/goco-helpers"</span>
 </code></pre>
 </div>
 
-<h3 id="developer-installation">Developer installation</h3>
-
-<p>The preferred method is through <a href="https://python-poetry.org/"><code>poetry</code></a>:</p>
+<h3 id="using-poetry">Using <code>poetry</code></h3>
 
 <div class="pdoc-code codehilite">
-<pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>git@github.com:folguinch/goco-helpers.git
-<span class="nb">cd</span><span class="w"> </span>goco-helpers
-poetry<span class="w"> </span>install
+<pre><span></span><code>poetry<span class="w"> </span>add<span class="w"> </span><span class="s2">"git+https://github.com/folguinch/GoContinuum.git#subdirectory=packages/goco-helpers"</span>
 </code></pre>
 </div>
 
-<p>It can also be installed through <code>pip</code>:</p>
+<h2 id="scripts-for-go-continuum-inputs">Scripts for <code>go-continuum</code> inputs</h2>
 
-<div class="pdoc-code codehilite">
-<pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>git@github.com:folguinch/goco-helpers.git
-<span class="nb">cd</span><span class="w"> </span>goco-helpers
-pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
-</code></pre>
-</div>
-
-<h2 id="generating-configuration-files">Generating configuration files</h2>
+<h3 id="generating-a-config-file">Generating a config file</h3>
 
 <p>Configuration files are needed for <code>go-continuum</code> to operate. The script
 <code>config_generator.py</code> provide an easy way to generate configuration files
@@ -114,18 +107,46 @@ for as many sources as needed.</p>
 <p>To generate configuration files for several fields with their own MSs:</p>
 
 <div class="pdoc-code codehilite">
-<pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span><a href="goco_helpers/config_generator.html">goco_helpers.config_generator</a><span class="w"> </span>--outdir<span class="w"> </span>output_directory<span class="w"> </span>defaults.cfg<span class="w"> </span>uvdata1.ms<span class="w"> </span>uvdata2.ms<span class="w"> </span>...
+<pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span><a href="goco_helpers/config_generator.html">goco_helpers.config_generator</a><span class="w"> </span>--outdir<span class="w"> </span>output_directory<span class="w"> </span>template.cfg<span class="w"> </span>uvdata1.ms<span class="w"> </span>uvdata2.ms<span class="w"> </span>...
 </code></pre>
 </div>
 
-<p>A template example can be found in the <code>examples</code> directory, and contains all
+<p>A template example can be found in the <a href="packages/goco-helpers/examples"><code>examples</code> directory</a>, and contains all
 the available options to set default values. All the needed parameters that are
 not in the default file are determined from the <code>uvdata</code> and filled by the
 script.</p>
 
-<p>To determine the 75 percentile baseline for <code>auto-masking</code>,
+<p>Additional input options can be listed by running:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span><a href="goco_helpers/config_generator.html">goco_helpers.config_generator</a><span class="w"> </span>--help
+</code></pre>
+</div>
+
+<p>To determine the 75 percentile baseline for <code>auto-masking</code> parameters as recommended by the <a href="https://casaguides.nrao.edu/index.php/Automasking_Guide_CASA_6.6.1">CASA guides</a>,
 <a href="https://casaguides.nrao.edu/index.php/Analysis_Utilities">Analysis Utilities</a>
-can be imported if available in the <code>PYTHONPATH</code> environmental variable.</p>
+will be imported if available in the <code>PYTHONPATH</code> environmental variable.</p>
+
+<h3 id="concatenating-mss-and-generating-a-config-file">Concatenating MSs and generating a config file</h3>
+
+<p>Alternatively, to merge information from several MSs (including 12m and 7m data) and generate a joint configuration file and concatenated MS:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span><a href="goco_helpers/merge_configs.html">goco_helpers.merge_configs</a><span class="w"> </span>template.cfg<span class="w"> </span>../../template.cfg<span class="w"> </span>uvdata1.ms<span class="w"> </span>uvdata2.ms<span class="w"> </span>...
+</code></pre>
+</div>
+
+<div class="alert important">
+<em>Important</em>
+<p>Check the <code>neb</code> option in the <code>DEFAULT</code> section of the config file indicate the correct number of execution blocks in the data.</p>
+</div>
+
+<p>Additional input options can be listed by running:</p>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span><a href="goco_helpers/merge_configs.html">goco_helpers.merge_configs</a><span class="w"> </span>--help
+</code></pre>
+</div>
 </div>
 
                         <input id="mod-goco_helpers-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
