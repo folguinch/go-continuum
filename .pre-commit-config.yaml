@@ -39,3 +39,13 @@ repos:
               packages/goco-helpers/src/goco_helpers/run_tclean_parallel.py
           )
         #pass_filenames: false
+
+  - repo: local
+    hooks:
+      - id: build-and-stage-pdoc
+        name: build and stage pdoc documentation
+        entry: bash -c 'poetry run pdoc -t . go_continuum goco_helpers -d google -o docs/ && git add docs'
+        language: system
+        pass_filenames: false
+        files: ^(packages/.*\.py|README\.md|docs_templates/.*)$
+

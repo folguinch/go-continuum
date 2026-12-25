@@ -153,10 +153,10 @@ filename = "packages/go-continuum/pyproject.toml"
 search = 'version = "{current_version}"'
 replace = 'version = "{new_version}"'
 
-#[[tool.bumpversion.files]]
-#filename = "packages/pkg_b/pyproject.toml"
-#search = 'version = "{current_version}"'
-#replace = 'version = "{new_version}"'
+[[tool.bumpversion.files]]
+filename = "packages/goco-helpers/pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
 
 [[tool.bumpversion.files]]
 filename = "CITATION.cff"
